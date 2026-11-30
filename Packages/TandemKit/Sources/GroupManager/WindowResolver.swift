@@ -47,15 +47,15 @@ public struct WindowCandidate: Sendable, Equatable {
 
 /// One tab to resolve.
 public struct ResolutionRequest: Sendable, Equatable {
-    public var tabID: Tab.ID
+    public var tabID: GroupTab.ID
     public var reference: WindowReference
 
-    public init(tabID: Tab.ID, reference: WindowReference) {
+    public init(tabID: GroupTab.ID, reference: WindowReference) {
         self.tabID = tabID
         self.reference = reference
     }
 
-    public init(_ tab: Tab) {
+    public init(_ tab: GroupTab) {
         self.init(tabID: tab.id, reference: tab.reference)
     }
 }
@@ -162,7 +162,7 @@ public struct WindowResolver: Sendable {
         _ requests: [ResolutionRequest],
         candidates: [WindowCandidate],
         excluding alreadyBound: Set<WindowIdentifier> = []
-    ) -> [Tab.ID: ResolutionOutcome] {
+    ) -> [GroupTab.ID: ResolutionOutcome] {
         // Deduplicate candidates by window ID, keeping the first occurrence.
         var seen = alreadyBound
         let pool = candidates.filter { seen.insert($0.id).inserted }
@@ -177,7 +177,7 @@ public struct WindowResolver: Sendable {
 
         var unresolved = Set(requests.indices)
         var claimed = Set<Int>()
-        var outcomes: [Tab.ID: ResolutionOutcome] = [:]
+        var outcomes: [GroupTab.ID: ResolutionOutcome] = [:]
 
         while true {
             var best: (request: Int, candidate: Int, score: Int)?

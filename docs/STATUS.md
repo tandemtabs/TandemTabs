@@ -12,7 +12,7 @@ The auto-resume job reads this file to decide what to do next.
 |---|---|---|---|
 | Window Platform spike (E1–E12 tooling + research doc) | agent: window-platform | `feat/window-spike` | merged (PR #4) |
 | Groups & Persistence (model ops, resolver, JSON store) | agent: groups | `feat/groups-persistence` | merged (PR #3) |
-| UI (tab bar on FakeWindowEngine) | agent: ui | `feat/tab-bar-ui` | in progress |
+| UI (tab bar on FakeWindowEngine) | agent: ui | `feat/tab-bar-ui` | merged (PR #5) |
 | QA (test plan, FixtureApp, compat matrix) | agent: qa | `feat/qa-fixture` | merged (PR #2) |
 | Release engineering (CI, DMG, versioning, releases) | agent: release | `ci/release-pipeline` | merged (PR #1), CI blocked by Actions startup_failure |
 | Website (separate repo `TandemTabs-site`) | agent: website | `main` of site repo | done (private repo TandemTabs-site) |
@@ -49,3 +49,10 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
 - PR #4: E1–E5 and E10 measured (see docs/research/macos-window-apis.md). AX focus succeeded 100/100 with p95 about 22 ms, and stacked z-order was correct 100/100.
   ADR-0007 records the focus path and frame tolerance. 119 tests pass on main.
 - Still needed before the M1 gate: re-run E4 from the real menu-bar app, the owner visually checks E5 for flicker, and E6–E9, E11, E12.
+
+### 2026-11-30, lead: merged PR #5 (Tab bar UI), org move, ADR-0008
+- PR #5 verified locally merged with main: 180 tests pass, the app builds, screenshots in docs/images/.
+- Repos moved to the `tandemtabs` org (private). All links updated.
+- ADR-0008: `Tab` renamed to `GroupTab` (avoids the SwiftUI.Tab clash); `Workspace.renameGroup` added; TabStatus stays in the UI.
+- CI is manual-only (owner request: conserve Actions minutes). Releases run only on tags.
+- Open from PR #5: dragging the bar background to move the group needs a coordinator intent (M5); TandemTesting is linked in Release builds (make it Debug-only later).

@@ -31,20 +31,20 @@ func fixture(_ name: String) throws -> Data {
 }
 
 func sampleWorkspaces() -> [Workspace] {
-    let a = Tab(
+    let a = GroupTab(
         reference: WindowReference(
             bundleIdentifier: "com.apple.TextEdit", appDisplayName: "TextEdit", lastKnownTitle: "Notes — Edited",
             lastKnownFrame: CGRect(x: 10.5, y: -20, width: 800, height: 600), subrole: "AXStandardWindow", windowIndexHint: 2
         ),
         preGroupFrame: CGRect(x: 1, y: 2, width: 3, height: 4)
     )
-    let b = Tab(reference: WindowReference(bundleIdentifier: "com.apple.Safari", appDisplayName: "Safari", lastKnownTitle: "Ünïcödé 🚀"))
+    let b = GroupTab(reference: WindowReference(bundleIdentifier: "com.apple.Safari", appDisplayName: "Safari", lastKnownTitle: "Ünïcödé 🚀"))
     let group = WindowGroup(
         name: "Work", tabs: [a, b], activeTabID: b.id,
         contentFrame: CGRect(x: 0, y: 25, width: 1200, height: 800),
         displayHint: DisplayHint(localizedName: "LG UltraFine", frame: CGRect(x: -1920, y: 0, width: 1920, height: 1080))
     )
-    let solo = WindowGroup(tabs: [Tab(reference: WindowReference(bundleIdentifier: "x", appDisplayName: "X", lastKnownTitle: ""))])
+    let solo = WindowGroup(tabs: [GroupTab(reference: WindowReference(bundleIdentifier: "x", appDisplayName: "X", lastKnownTitle: ""))])
     return [Workspace(name: "Default", groups: [group, solo]), Workspace(name: "Empty")]
 }
 

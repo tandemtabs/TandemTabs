@@ -85,7 +85,7 @@ struct TabStripView: View {
         }
     }
 
-    private func reveal(_ id: TandemCore.Tab.ID?, proxy: ScrollViewProxy) {
+    private func reveal(_ id: GroupTab.ID?, proxy: ScrollViewProxy) {
         guard let id else { return }
         withAnimation(animation) { proxy.scrollTo(id) }
     }

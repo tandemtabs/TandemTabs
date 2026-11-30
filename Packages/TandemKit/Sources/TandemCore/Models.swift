@@ -19,8 +19,8 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
     public let id: UUID
     public var name: String?
     /// Array order is display order.
-    public var tabs: [Tab]
-    public var activeTabID: Tab.ID?
+    public var tabs: [GroupTab]
+    public var activeTabID: GroupTab.ID?
     /// Last known content rect (top-left global coordinates).
     public var contentFrame: CGRect?
     public var displayHint: DisplayHint?
@@ -28,8 +28,8 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
     public init(
         id: UUID = UUID(),
         name: String? = nil,
-        tabs: [Tab] = [],
-        activeTabID: Tab.ID? = nil,
+        tabs: [GroupTab] = [],
+        activeTabID: GroupTab.ID? = nil,
         contentFrame: CGRect? = nil,
         displayHint: DisplayHint? = nil
     ) {
@@ -42,7 +42,7 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
-public struct Tab: Identifiable, Codable, Sendable, Equatable {
+public struct GroupTab: Identifiable, Codable, Sendable, Equatable {
     /// Stable tab identity, independent of which window is currently bound to it.
     public let id: UUID
     public var reference: WindowReference

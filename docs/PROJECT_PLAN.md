@@ -22,7 +22,7 @@ surfaced late. The changes:
 | 7 | No threading model | AX calls are synchronous IPC and **block when an app hangs**. v2 specifies per-app actors, messaging timeouts, and observer run loops under Swift 6 strict concurrency (§3.4) |
 | 8 | No feedback-loop handling | Our own `setFrame` fires `kAXMoved/Resized` notifications, which would re-trigger the sync. v2 adds an echo-suppression rule (§3.4) |
 | 9 | The way a user creates a group isn't defined | v2 defines the interaction model (§4) |
-| 10 | `WindowReference.processID` is persisted | A PID is meaningless after relaunch. v2 separates **persisted intent** (`Tab` + `WindowReference`) from **runtime binding** (`TabBinding`) and adds a scored re-resolution algorithm (§5) |
+| 10 | `WindowReference.processID` is persisted | A PID is meaningless after relaunch. v2 separates **persisted intent** (`GroupTab` + `WindowReference`) from **runtime binding** (`TabBinding`) and adds a scored re-resolution algorithm (§5) |
 | 11 | SQLite / SwiftData | That's overkill for a few KB of data. v2 uses **versioned Codable JSON** in Application Support (§5.3) |
 | 12 | Single Xcode project, six agents editing it | `.pbxproj` merge conflicts would cripple parallel agents. v2 puts code in a **local Swift package** with an XcodeGen-generated app shell (§6) |
 | 13 | Six agents start at once | Research and Window Engine are **merged** into one "Window Platform" role (the same deep knowledge, so a handoff would lose context), and agents are activated in phases (§7) |
@@ -258,13 +258,13 @@ public struct Workspace: Identifiable, Codable, Sendable {
 public struct WindowGroup: Identifiable, Codable, Sendable {
     public let id: UUID
     public var name: String?
-    public var tabs: [Tab]                 // order = display order
-    public var activeTabID: Tab.ID?
+    public var tabs: [GroupTab]                 // order = display order
+    public var activeTabID: GroupTab.ID?
     public var contentFrame: CGRect?       // last known; the display hint is in the next field
     public var displayHint: DisplayHint?   // screen localizedName + frame, for multi-monitor restore
 }
 
-public struct Tab: Identifiable, Codable, Sendable {
+public struct GroupTab: Identifiable, Codable, Sendable {
     public let id: UUID                    // stable tab identity, independent of the window
     public var reference: WindowReference
     public var preGroupFrame: CGRect?      // restored on detach or ungroup
@@ -282,7 +282,7 @@ public struct WindowReference: Codable, Sendable {
 ```
 
 **Runtime binding** is owned by `GroupCoordinator`, never persisted:
-`[Tab.ID: BindingState]` where `BindingState = .bound(WindowIdentifier) | .searching | .disconnected | .ambiguous([WindowIdentifier])`.
+`[GroupTab.ID: BindingState]` where `BindingState = .bound(WindowIdentifier) | .searching | .disconnected | .ambiguous([WindowIdentifier])`.
 
 ### 5.3 Persistence
 - A file `state.json` holding `{ "schemaVersion": N, "workspaces": [...] }`, written atomically after a debounce of about 500 ms.
