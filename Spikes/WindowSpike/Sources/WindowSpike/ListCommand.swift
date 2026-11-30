@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import PrivateBridge
+import SpikeKit
 import WindowEngine
 
 /// E1 (enumerate) + E2 (AX ↔ CGWindowID mapping, private vs public).
