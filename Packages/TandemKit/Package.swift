@@ -28,5 +28,6 @@ let package = Package(
             dependencies: ["Persistence", "TandemCore"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "WindowEngineTests", dependencies: ["WindowEngine", "PrivateBridge", "TandemCore"]),
     ]
 )
