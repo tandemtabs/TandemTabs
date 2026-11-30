@@ -6,3 +6,4 @@ DerivedData/
 *.xcodeproj
 Config/Local.xcconfig
 build/
+.claude/
