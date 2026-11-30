@@ -5,7 +5,7 @@ The auto-resume job reads this file to decide what to do next.
 
 ## Now
 - M0 workspace setup: **done** (lead)
-- M1 parallel tracks: in progress (see "Tracks")
+- M1 tracks: all merged (PRs #1–#6). **M1 gate waits on owner checks** (see the 2026-11-30 spike round-2 entry)
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -56,3 +56,14 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
 - ADR-0008: `Tab` renamed to `GroupTab` (avoids the SwiftUI.Tab clash); `Workspace.renameGroup` added; TabStatus stays in the UI.
 - CI is manual-only (owner request: conserve Actions minutes). Releases run only on tags.
 - Open from PR #5: dragging the bar background to move the group needs a coordinator intent (M5); TandemTesting is linked in Release builds (make it Debug-only later).
+
+### 2026-11-30, lead: merged PR #6 (spike round 2); M1 gate status
+- Measured: E4 (AX key-window switching 100/100, p95 15 ms), E6 (tab bar ordering), E7 (3-window move p95 5.6 ms parallel),
+  E8 (observer follow p95 5–14 ms, echo suppression 120/120), E9 (native tabs), E11 (0.25 s timeout → -25204 in about 260 ms).
+- Decisions: ADR-0005 (tab bar re-order strategy), ADR-0009 (window classification, hidden native tabs).
+- **Owner actions before the M1 gate review:**
+  1. Grant Accessibility to `/Users/omarahmed/Omar/TandemTabs/Spikes/SpikeAgent/.build/SpikeAgent.app`, then
+     `Spikes/SpikeAgent/scripts/run.sh trust` (expect axTrusted true). Don't rebuild between granting and running.
+  2. Visual flicker check: `Spikes/WindowSpike/scripts/visual-check.sh 20 700 ax`.
+  3. Optional: E12 manual steps (fullscreen, Spaces, Stage Manager, multi-display) in docs/research/macos-window-apis.md.
+- M2 (the real WindowEngine) starts only after the owner reviews these.
