@@ -1,0 +1,97 @@
+name: Bug report
+description: Something in TandemTabs behaves wrongly (wrong window focused, window lost, crash, lag…)
+title: "[P?] <symptom> — <app(s)> on macOS <version>"
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Severity guide (see docs/QA_TEST_PLAN.md §4):
+        **P0** data loss, window lost off-screen, crash/hang, window or app closed without being asked ·
+        **P1** wrong window focused, group state lies, wrong rebind ·
+        **P2** cosmetic, lag, flicker ·
+        **Unsupported** an OS or app limitation (check docs/KNOWN_LIMITATIONS.md first).
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (your best guess)
+      options: ["P0", "P1", "P2", "Unsupported?", "Not sure"]
+    validations:
+      required: true
+  - type: input
+    id: test-id
+    attributes:
+      label: QA test ID
+      description: From docs/QA_TEST_PLAN.md, e.g. EXT-06. Leave empty if exploratory.
+  - type: input
+    id: version
+    attributes:
+      label: TandemTabs version or commit
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Output of `sw_vers -productVersion` (plus build if beta)
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware and displays
+      placeholder: "MacBook Pro M3, built-in + 1 external (external on the left)"
+  - type: textarea
+    id: apps
+    attributes:
+      label: Apps involved (name + version)
+      placeholder: |
+        Google Chrome 131.0
+        Terminal 2.14
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Stage Manager, other window managers (Rectangle, AeroSpace…), Spaces, fullscreen, visibility strategy
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: input
+    id: repro
+    attributes:
+      label: Reproducibility
+      placeholder: "3 / 5 attempts"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and evidence
+      description: |
+        Screen recording, and logs from
+        `log show --predicate 'subsystem == "app.tandemtabs"' --last 10m --info`.
+        Window titles are private by default; redact anything sensitive.
+      render: text
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround (if any)

@@ -1,0 +1,87 @@
+name: App compatibility report
+description: Report how a specific app works (or doesn't) with TandemTabs. Feeds docs/COMPATIBILITY.md.
+title: "[compat] <App> <version> on macOS <version>"
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One report per app + macOS version. Use the manual script in docs/COMPATIBILITY.md §3.
+        Result legend: ✅ works · ⚠️ works with caveats (describe) · ❌ fails · ➖ not applicable.
+  - type: input
+    id: app
+    attributes:
+      label: App name and version
+      placeholder: "Slack 4.41.105 (Electron)"
+    validations:
+      required: true
+  - type: input
+    id: bundle
+    attributes:
+      label: Bundle identifier
+      description: "`osascript -e 'id of app \"Slack\"'`"
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TandemTabs version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: discover
+    attributes:
+      label: Discover (window appears in the picker with the right title)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: dropdown
+    id: move
+    attributes:
+      label: Move (follows group drag)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: dropdown
+    id: resize
+    attributes:
+      label: Resize (accepts the group size; note min size)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: dropdown
+    id: focus
+    attributes:
+      label: Focus (switching to its tab gives it keyboard focus)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: dropdown
+    id: close
+    attributes:
+      label: Close (Close Window from tab context menu; external close removes the tab)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: dropdown
+    id: native-tabs
+    attributes:
+      label: Native tabs (title and binding stay correct when switching the app's own tabs)
+      options: ["✅", "⚠️", "❌", "➖"]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Caveats and observations
+      description: Minimum size, animation on resize, title churn, AXManualAccessibility needed, flicker, latency…
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Screen recording or logs (`log show --predicate 'subsystem == "app.tandemtabs"' --last 10m --info`)
+      render: text
