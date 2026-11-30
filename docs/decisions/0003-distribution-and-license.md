@@ -9,4 +9,4 @@
 - Signing: Developer ID + notarization when the secrets are configured. Until then, releases are ad-hoc signed and the README explains the Gatekeeper "Open Anyway" step.
 - Not on the Mac App Store: a sandboxed app cannot control other apps' windows through Accessibility.
 - Auto-update (Sparkle) comes later.
-- Bundle ID: `io.github.omar-ahmed-saad.TandemTabs` (`.dev` suffix for Debug builds).
+- Bundle ID: `io.github.tandemtabs.TandemTabs` (`.dev` suffix for Debug builds).
