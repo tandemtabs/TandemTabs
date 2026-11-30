@@ -1,0 +1,343 @@
+import AppKit
+import SwiftUI
+import TandemCore
+
+/// The tab bar content: tabs, overflow scrolling, "+" button, drag to reorder/detach,
+/// context menus, keyboard navigation and VoiceOver support.
+struct TabStripView: View {
+    @Bindable var model: TabBarViewModel
+    let icons: AppIconProvider
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var isFocused: Bool
+    @State private var dragTranslation: CGSize = .zero
+    @State private var dragStartIndex: Int?
+
+    /// How far (vertically) a tab must be pulled out of the bar before release detaches it.
+    static let detachDistance: CGFloat = TabBarGeometry.barHeight * 1.4
+    private static let plusButtonWidth: CGFloat = 28
+    private static let horizontalPadding: CGFloat = 6
+
+    private var animation: Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.12)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let available = geometry.size.width - Self.plusButtonWidth - Self.horizontalPadding * 3
+            let layout = TabStripLayout(tabCount: model.tabs.count, availableWidth: available)
+            HStack(spacing: Self.horizontalPadding) {
+                tabScroller(layout: layout)
+                    .frame(width: max(0, min(available, layout.contentWidth)), alignment: .leading)
+                plusButton
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Self.horizontalPadding)
+            .frame(maxHeight: .infinity)
+        }
+        .frame(minHeight: TabBarGeometry.barHeight, maxHeight: TabBarGeometry.barHeight)
+        .background(barBackground)
+        .contentShape(Rectangle())
+        .contextMenu { groupMenuItems }
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(phases: .down, action: handleKey)
+        .onChange(of: model.isKeyboardNavigating) { _, navigating in
+            if isFocused != navigating { isFocused = navigating }
+        }
+        .onChange(of: isFocused) { _, focused in
+            if model.isKeyboardNavigating != focused { model.isKeyboardNavigating = focused }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.accessibilityLabel)
+        .accessibilityAddTraits(.isTabBar)
+    }
+
+    // MARK: Pieces
+
+    private var barBackground: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
+            .fill(Color(nsColor: .underPageBackgroundColor))
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 1)
+            }
+    }
+
+    private func tabScroller(layout: TabStripLayout) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: layout.spacing) {
+                    ForEach(Array(model.tabs.enumerated()), id: \.element.id) { index, item in
+                        tabCell(item, index: index, layout: layout)
+                    }
+                }
+                .frame(height: TabBarGeometry.barHeight - 6)
+            }
+            .scrollDisabled(!layout.isOverflowing)
+            .scrollClipDisabled(false)
+            .animation(animation, value: model.tabOrder)
+            .onChange(of: model.activeTabID) { _, id in reveal(id, proxy: proxy) }
+            .onChange(of: model.keyboardFocusedTabID) { _, id in reveal(id, proxy: proxy) }
+            .onAppear { reveal(model.activeTabID, proxy: proxy) }
+        }
+    }
+
+    private func reveal(_ id: TandemCore.Tab.ID?, proxy: ScrollViewProxy) {
+        guard let id else { return }
+        withAnimation(animation) { proxy.scrollTo(id) }
+    }
+
+    private func tabCell(_ item: TabItem, index: Int, layout: TabStripLayout) -> some View {
+        let isDragged = model.drag?.tabID == item.id
+        let isDetaching = isDragged && (model.drag?.isDetaching ?? false)
+        return TabCell(
+            item: item,
+            icon: icons.icon(forBundleIdentifier: item.bundleIdentifier),
+            isActive: model.activeTabID == item.id,
+            isKeyboardFocused: isFocused && model.keyboardFocusedTabID == item.id,
+            isDragged: isDragged,
+            isDetaching: isDetaching,
+            animation: animation,
+            onSelect: { model.select(item.id) },
+            onRemove: { model.remove(item.id) }
+        )
+        .frame(width: layout.tabWidth)
+        .offset(isDragged ? dragOffset(for: index, layout: layout) : .zero)
+        .zIndex(isDragged ? 1 : 0)
+        .id(item.id)
+        .gesture(dragGesture(for: item, layout: layout))
+        .contextMenu { tabMenuItems(item) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.accessibilityLabel)
+        .accessibilityValue(accessibilityValue(for: item, index: index))
+        .accessibilityAddTraits(model.activeTabID == item.id ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint("Shows this window")
+        .accessibilityAction { model.select(item.id) }
+        .accessibilityAction(named: "Remove from Group") { model.remove(item.id) }
+        .accessibilityAction(named: "Detach") { model.detach(item.id) }
+        .accessibilityAction(named: "Move Left") { model.move(item.id, by: -1) }
+        .accessibilityAction(named: "Move Right") { model.move(item.id, by: 1) }
+        .accessibilityAction(named: "Close Window…") { Task { await model.requestCloseWindow(item.id) } }
+    }
+
+    private func accessibilityValue(for item: TabItem, index: Int) -> String {
+        var parts = ["Tab \(index + 1) of \(model.tabs.count)"]
+        if let status = item.status.localizedDescription { parts.append(status) }
+        return parts.joined(separator: ", ")
+    }
+
+    private var plusButton: some View {
+        Button(action: model.addTab) {
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: Self.plusButtonWidth - 4, height: Self.plusButtonWidth - 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .foregroundStyle(.secondary)
+        .help("Add a window to this group")
+        .accessibilityLabel("Add Window to Group")
+    }
+
+    @ViewBuilder
+    private func tabMenuItems(_ item: TabItem) -> some View {
+        Button("Detach") { model.detach(item.id) }
+        Button("Remove from Group") { model.remove(item.id) }
+        Divider()
+        Button("Close Window…") { Task { await model.requestCloseWindow(item.id) } }
+        Divider()
+        groupMenuItems
+    }
+
+    @ViewBuilder
+    private var groupMenuItems: some View {
+        Button("Rename Group…") { Task { await model.requestRename() } }
+        Button("Ungroup All") { model.ungroupAll() }
+    }
+
+    // MARK: Drag
+
+    private func dragOffset(for index: Int, layout: TabStripLayout) -> CGSize {
+        let start = dragStartIndex ?? index
+        // The live reorder already moved the tab `index - start` slots; compensate for that.
+        let x = dragTranslation.width - CGFloat(index - start) * layout.stride
+        let y = (model.drag?.isDetaching ?? false) ? dragTranslation.height : 0
+        return CGSize(width: x, height: y)
+    }
+
+    private func dragGesture(for item: TabItem, layout: TabStripLayout) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
+            .onChanged { value in
+                if model.drag?.tabID != item.id {
+                    model.beginDrag(item.id)
+                    dragStartIndex = model.index(of: item.id)
+                    if model.activeTabID != item.id { model.select(item.id) }
+                }
+                dragTranslation = value.translation
+                model.setDragDetaching(abs(value.translation.height) > Self.detachDistance)
+                if let start = dragStartIndex, !(model.drag?.isDetaching ?? false) {
+                    let target = layout.targetIndex(draggingFrom: start, translation: value.translation.width)
+                    withAnimation(animation) { model.dragMoved(to: target) }
+                }
+            }
+            .onEnded { _ in
+                let point = TabBarGeometry.topLeftPoint(
+                    fromAppKit: NSEvent.mouseLocation,
+                    primaryScreenHeight: NSScreen.screens.first?.frame.maxY ?? 0
+                )
+                withAnimation(animation) {
+                    model.endDrag(at: point)
+                    dragTranslation = .zero
+                }
+                dragStartIndex = nil
+            }
+    }
+
+    // MARK: Keyboard
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        let moveTab = press.modifiers.contains(.option)
+        switch press.key {
+        case .leftArrow:
+            moveTab ? model.moveKeyboardFocusedTab(by: -1) : model.moveKeyboardFocus(.previous)
+        case .rightArrow:
+            moveTab ? model.moveKeyboardFocusedTab(by: 1) : model.moveKeyboardFocus(.next)
+        case .home, .upArrow:
+            model.moveKeyboardFocus(.first)
+        case .end, .downArrow:
+            model.moveKeyboardFocus(.last)
+        case .return, .space:
+            model.activateKeyboardFocusedTab()
+        case .delete, .deleteForward:
+            model.removeKeyboardFocusedTab()
+        case .escape:
+            if model.drag != nil { model.cancelDrag() } else { model.endKeyboardNavigation() }
+        default:
+            if press.characters == "+" { model.addTab(); return .handled }
+            return .ignored
+        }
+        return .handled
+    }
+}
+
+// MARK: - Tab cell
+
+private struct TabCell: View {
+    let item: TabItem
+    let icon: NSImage
+    let isActive: Bool
+    let isKeyboardFocused: Bool
+    let isDragged: Bool
+    let isDetaching: Bool
+    let animation: Animation?
+    let onSelect: () -> Void
+    let onRemove: () -> Void
+
+    @State private var isHovered = false
+
+    private var showsCloseButton: Bool { isHovered || isKeyboardFocused }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 16, height: 16)
+                .saturation(item.status.isDetachedFromWindow ? 0 : 1)
+                .opacity(item.status.isDetachedFromWindow ? 0.55 : 1)
+            Text(item.displayTitle)
+                .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                .foregroundStyle(item.status.isDetachedFromWindow ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            statusIndicator
+            closeButton
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 4)
+        .frame(maxHeight: .infinity)
+        .background(background)
+        .overlay(alignment: .bottom) {
+            if isActive {
+                Capsule().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 6)
+            }
+        }
+        .overlay {
+            if isKeyboardFocused {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+            }
+        }
+        .opacity(isDetaching ? 0.6 : 1)
+        .shadow(color: .black.opacity(isDragged ? 0.25 : 0), radius: isDragged ? 4 : 0, y: 1)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect)
+        .onHover { hovering in
+            withAnimation(animation) { isHovered = hovering }
+        }
+        .help(item.status.localizedDescription.map { "\(item.displayTitle)\n\($0)" } ?? item.displayTitle)
+    }
+
+    private var background: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(backgroundColor)
+            .shadow(color: .black.opacity(isActive ? 0.12 : 0), radius: 1, y: 0.5)
+    }
+
+    private var backgroundColor: Color {
+        if isActive || isDragged { return Color(nsColor: .controlBackgroundColor) }
+        if isHovered { return Color.primary.opacity(0.07) }
+        return .clear
+    }
+
+    @ViewBuilder
+    private var statusIndicator: some View {
+        if item.status == .searching {
+            ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+        } else if let symbol = item.status.symbolName {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(item.status == .disconnected ? Color.secondary : Color.orange)
+        }
+    }
+
+    private var closeButton: some View {
+        Button(action: onRemove) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: 16, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: 4))
+        .foregroundStyle(.secondary)
+        .opacity(showsCloseButton ? 1 : 0)
+        .allowsHitTesting(showsCloseButton)
+        .help("Remove from Group (the window stays open)")
+        .accessibilityHidden(true) // Exposed as the tab's "Remove from Group" action instead.
+    }
+}
+
+/// A borderless button that shows a subtle fill on hover and press.
+private struct HoverButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 5
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverButtonBody(configuration: configuration, cornerRadius: cornerRadius)
+    }
+
+    private struct HoverButtonBody: View {
+        let configuration: Configuration
+        let cornerRadius: CGFloat
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background(
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .fill(Color.primary.opacity(configuration.isPressed ? 0.16 : (isHovered ? 0.09 : 0)))
+                )
+                .onHover { isHovered = $0 }
+        }
+    }
+}
