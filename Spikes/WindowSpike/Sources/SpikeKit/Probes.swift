@@ -33,7 +33,10 @@ public func pressMenu(pid: pid_t, path: [String]) throws {
 /// on-screen window under the point belongs to `pid`. Keeps clicks off the user's windows.
 public func safeClick(pid: pid_t, at point: CGPoint) throws {
     try requireTrust()
-    let under = CGWindowList.entries(onScreenOnly: true).first { $0.layer == 0 && $0.alpha > 0 && $0.bounds.contains(point) }
+    // The Dock owns transparent layer-0 overlay windows; they do not receive clicks.
+    let under = CGWindowList.entries(onScreenOnly: true).first {
+        $0.layer == 0 && $0.alpha > 0 && $0.ownerName != "Dock" && $0.bounds.contains(point)
+    }
     guard let under, under.ownerPID == pid else {
         throw SpikeError("refusing to click: window under \(point) belongs to pid \(under.map { String($0.ownerPID) } ?? "none"), not \(pid)")
     }
