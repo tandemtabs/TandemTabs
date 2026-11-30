@@ -1,0 +1,39 @@
+name: TandemTabs
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+packages:
+  TandemKit:
+    path: Packages/TandemKit
+targets:
+  TandemTabs:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes: ["Info.plist", "*.entitlements"]
+    dependencies:
+      - package: TandemKit
+        product: TandemKit
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: TandemTabs
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: "© 2026 TandemTabs contributors. MIT License."
+    entitlements:
+      path: App/TandemTabs.entitlements
+    settings:
+      base:
+        PRODUCT_NAME: TandemTabs
+        PRODUCT_BUNDLE_IDENTIFIER: $(TT_BUNDLE_ID)
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: NO
