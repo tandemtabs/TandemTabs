@@ -7,14 +7,20 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "tt-spike", targets: ["WindowSpike"]),
+        // Shared experiment code, also used by Spikes/SpikeAgent (the LSUIElement host).
+        .library(name: "SpikeKit", targets: ["SpikeKit"]),
     ],
     dependencies: [
         .package(path: "../../Packages/TandemKit"),
     ],
     targets: [
+        .target(
+            name: "SpikeKit",
+            dependencies: [.product(name: "TandemKit", package: "TandemKit")]
+        ),
         .executableTarget(
             name: "WindowSpike",
-            dependencies: [.product(name: "TandemKit", package: "TandemKit")]
+            dependencies: ["SpikeKit", .product(name: "TandemKit", package: "TandemKit")]
         ),
     ]
 )

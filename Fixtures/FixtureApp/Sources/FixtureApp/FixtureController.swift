@@ -244,6 +244,9 @@ final class FixtureController: NSObject, NSApplicationDelegate, NSWindowDelegate
     func windowDidMove(_ notification: Notification) { writeStateFile() }
     func windowDidResize(_ notification: Notification) { writeStateFile() }
     func windowDidBecomeKey(_ notification: Notification) { writeStateFile() }
+    // Without this the state file keeps `key: true` after the window loses key status,
+    // which makes key-window checks (E4 keystroke proxy) pass trivially.
+    func windowDidResignKey(_ notification: Notification) { writeStateFile() }
     func windowDidMiniaturize(_ notification: Notification) { writeStateFile() }
     func windowDidDeminiaturize(_ notification: Notification) { writeStateFile() }
 
