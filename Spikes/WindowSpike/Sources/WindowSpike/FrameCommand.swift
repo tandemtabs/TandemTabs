@@ -1,5 +1,6 @@
 import ApplicationServices
 import Foundation
+import SpikeKit
 import WindowEngine
 
 /// E3 (requested vs actual frame) + E10 (AXEnhancedUserInterface toggle).
