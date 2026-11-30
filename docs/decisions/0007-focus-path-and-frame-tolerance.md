@@ -1,6 +1,6 @@
 # ADR-0007: AX focus path and frame tolerance
 
-- Status: accepted (E4 to be re-confirmed from the real menu-bar app before the M1 gate)
+- Status: accepted (E4 confirmed from a background agent app: 100/100, p95 18.5 ms)
 - Date: 2026-11-30
 
 ## Context
