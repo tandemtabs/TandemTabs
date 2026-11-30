@@ -93,6 +93,17 @@ func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> 
         #expect(TabStatus(binding: .disconnected) == .disconnected)
         #expect(TabStatus(binding: .ambiguous([window, window])) == .ambiguous(candidates: 2))
         #expect(TabStatus.bound.needsIndicator == false)
+        let minimized = WindowDescriptor(
+            id: window, bundleIdentifier: nil, appName: "A", title: "T", frame: .zero, isMinimized: true
+        )
+        var fullscreen = minimized
+        fullscreen.isFullscreen = true
+        #expect(TabStatus(binding: .bound(window), window: minimized) == .minimized)
+        #expect(TabStatus(binding: .bound(window), window: fullscreen) == .fullscreenUnsupported)
+        #expect(TabStatus(binding: .bound(window), isUnresponsive: true, window: fullscreen) == .unresponsive)
+        #expect(TabStatus(binding: .disconnected, window: minimized) == .disconnected)
+        #expect(TabStatus.minimized.isDimmed)
+        #expect(!TabStatus.fullscreenUnsupported.isDimmed)
         #expect(TabStatus.disconnected.localizedDescription != nil)
     }
 
@@ -232,6 +243,31 @@ func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> 
     @Test func removeInactiveTabKeepsSelection() {
         model.remove(ids[2])
         #expect(model.activeTabID == ids[0])
+    }
+
+    @Test func singleTabGroupStaysAGroup() {
+        let single = makeGroup(1)
+        let model = TabBarViewModel(group: single)
+        model.select(single.tabs[0].id)
+        model.selectNext()
+        #expect(model.activeTabID == single.tabs[0].id)
+        #expect(model.groupID == single.id)
+    }
+
+    @Test func selectingMinimizedTabStillRaisesSelectIntent() {
+        model.setStatus(.minimized, for: ids[2])
+        model.select(ids[2])
+        #expect(recorder.events == [.select(ids[2])], "The coordinator de-minimizes on select")
+        #expect(model.tabs[2].status == .minimized)
+    }
+
+    @Test func localGroupStaysConsistentWithModel() {
+        model.move(ids[0], to: 3)
+        model.remove(ids[1])
+        model.setTitle("Renamed", for: ids[2])
+        #expect(model.group.tabs.map(\.id) == [ids[2], ids[3], ids[0]])
+        #expect(model.group.activeTabID == ids[0])
+        #expect(model.group.tabs[0].reference.lastKnownTitle == "Renamed")
     }
 
     @Test func removeLastRemainingTabLeavesEmptyBar() {
