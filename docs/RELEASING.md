@@ -1,10 +1,10 @@
 # Releasing TandemTabs
 
-TandemTabs ships as a DMG on [GitHub Releases](https://github.com/OMAR-AHMED-SAAD/TandemTabs/releases),
+TandemTabs ships as a DMG on [GitHub Releases](https://github.com/tandemtabs/TandemTabs/releases),
 built by CI from a git tag (see [ADR-0003](decisions/0003-distribution-and-license.md)).
 The newest stable build is always at:
 
-<https://github.com/OMAR-AHMED-SAAD/TandemTabs/releases/latest/download/TandemTabs.dmg>
+<https://github.com/tandemtabs/TandemTabs/releases/latest/download/TandemTabs.dmg>
 
 ## Versioning policy
 

@@ -1,6 +1,6 @@
 # TandemTabs
 
-[![CI](https://github.com/OMAR-AHMED-SAAD/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OMAR-AHMED-SAAD/TandemTabs/actions/workflows/ci.yml)
+[![CI](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml)
 
 **Tab together windows from any Mac app.** TandemTabs groups real windows from different
 applications (Chrome, Terminal, VS Code, Finder, Slack…) behind one tab bar, so they move,
@@ -14,9 +14,9 @@ resize and switch as one workspace.
 
 ## Download
 
-**[Download the latest TandemTabs.dmg](https://github.com/OMAR-AHMED-SAAD/TandemTabs/releases/latest/download/TandemTabs.dmg)**
+**[Download the latest TandemTabs.dmg](https://github.com/tandemtabs/TandemTabs/releases/latest/download/TandemTabs.dmg)**
 (macOS 14 or later, Apple silicon and Intel). All versions and checksums are on the
-[Releases page](https://github.com/OMAR-AHMED-SAAD/TandemTabs/releases).
+[Releases page](https://github.com/tandemtabs/TandemTabs/releases).
 
 Open the DMG and drag **TandemTabs** to **Applications**.
 
