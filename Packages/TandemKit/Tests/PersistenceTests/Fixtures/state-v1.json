@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "workspaces": [
+    {
+      "id": "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",
+      "name": "Default",
+      "groups": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "name": "Writing",
+          "activeTabID": "33333333-3333-3333-3333-333333333333",
+          "contentFrame": [[10, 20], [800, 600]],
+          "displayHint": { "localizedName": "Built-in Retina Display", "frame": [[0, 0], [1512, 982]] },
+          "tabs": [
+            {
+              "id": "22222222-2222-2222-2222-222222222222",
+              "preGroupFrame": [[100, 100], [640, 480]],
+              "reference": {
+                "bundleIdentifier": "com.apple.TextEdit",
+                "appDisplayName": "TextEdit",
+                "lastKnownTitle": "Notes.txt",
+                "lastKnownFrame": [[10, 20], [800, 600]],
+                "subrole": "AXStandardWindow",
+                "windowIndexHint": 0
+              }
+            },
+            {
+              "id": "33333333-3333-3333-3333-333333333333",
+              "reference": {
+                "bundleIdentifier": "com.apple.Safari",
+                "appDisplayName": "Safari",
+                "lastKnownTitle": "Apple"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
