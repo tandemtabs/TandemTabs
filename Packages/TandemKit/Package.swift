@@ -22,7 +22,11 @@ let package = Package(
         .target(name: "TandemUI", dependencies: ["TandemCore", "GroupManager"]),
         .target(name: "TandemTesting", dependencies: ["TandemCore"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
-        .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemTesting"]),
-        .testTarget(name: "PersistenceTests", dependencies: ["Persistence"]),
+        .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemCore", "TandemTesting"]),
+        .testTarget(
+            name: "PersistenceTests",
+            dependencies: ["Persistence", "TandemCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
