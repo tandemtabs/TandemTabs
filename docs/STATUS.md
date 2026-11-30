@@ -67,3 +67,7 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
   2. Visual flicker check: `Spikes/WindowSpike/scripts/visual-check.sh 20 700 ax`.
   3. Optional: E12 manual steps (fullscreen, Spaces, Stage Manager, multi-display) in docs/research/macos-window-apis.md.
 - M2 (the real WindowEngine) starts only after the owner reviews these.
+
+### 2026-11-30, lead: E4 confirmed from the real agent app
+SpikeAgent.app (owner granted Accessibility; now signed with Apple Development so the grant survives rebuilds):
+AX switching 100/100, key window 100/100, p95 18.5 ms (`both`: also 100/100). Remaining for the M1 gate: the owner's visual flicker check (E5).

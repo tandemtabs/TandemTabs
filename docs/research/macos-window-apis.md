@@ -246,3 +246,15 @@ $F/.build/debug/fixturectl --instance A quit; $F/.build/debug/fixturectl --insta
 ```
 
 Pass = `focusOK` and `keyOK` ≥ 99/100 and `focusLatency.p95` < 100 ms.
+
+## E4 re-run from the real agent app (2026-11-30, owner-granted SpikeAgent.app)
+
+SpikeAgent.app (LSUIElement, accessory policy, never active, Accessibility granted, signed with Apple Development),
+switching between a non-main FixtureApp window (A:1) and another FixtureApp instance (B:0), 100 switches, 100 ms delay:
+
+| Method | AX focus OK | Key window OK | Focus p50 / p95 / max | Key p50 / p95 / max |
+|---|---|---|---|---|
+| `ax` | 100/100 | 100/100 | 14.7 / 18.5 / 19.9 ms | 14.9 / 18.8 / 20.2 ms |
+| `both` | 100/100 | 100/100 | 15.6 / 18.5 / 23.3 ms | 15.8 / 18.6 / 23.5 ms |
+
+**E4 passes the M1 criterion (≥ 99/100, p95 < 100 ms) from a background agent app.** ADR-0007 is confirmed.
