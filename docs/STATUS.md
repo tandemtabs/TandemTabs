@@ -10,11 +10,11 @@ The auto-resume job reads this file to decide what to do next.
 ## Tracks
 | Track | Owner | Branch | State |
 |---|---|---|---|
-| Window Platform spike (E1–E12 tooling + research doc) | agent: window-platform | `feat/window-spike` | in progress |
+| Window Platform spike (E1–E12 tooling + research doc) | agent: window-platform | `feat/window-spike` | merged (PR #4) |
 | Groups & Persistence (model ops, resolver, JSON store) | agent: groups | `feat/groups-persistence` | merged (PR #3) |
 | UI (tab bar on FakeWindowEngine) | agent: ui | `feat/tab-bar-ui` | in progress |
 | QA (test plan, FixtureApp, compat matrix) | agent: qa | `feat/qa-fixture` | merged (PR #2) |
-| Release engineering (CI, DMG, versioning, releases) | agent: release | `ci/release-pipeline` | in progress |
+| Release engineering (CI, DMG, versioning, releases) | agent: release | `ci/release-pipeline` | merged (PR #1), CI blocked by Actions startup_failure |
 | Website (separate repo `TandemTabs-site`) | agent: website | `main` of site repo | done (private repo TandemTabs-site) |
 
 ## Reports
@@ -42,3 +42,10 @@ Lead decisions on open questions:
 - Min-size conflicts: the group content frame clamps to the largest member minimum. Minimizing a window that refuses is a fallback (ADR-0004 is pending spike data).
 - FixtureApp focus tests must drive focus through AX/TandemTabs, not the fixture's own activation.
 Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M2.
+
+### 2026-11-30, lead: merged PR #1 (release pipeline) and PR #4 (window spike)
+- PR #1: I ran build-release.sh locally on the code merged with main; it produced TandemTabs-0.1.0.dmg plus a checksum. GitHub Actions runs fail with
+  `startup_failure` before any job starts (account/billing level, private repo). **The owner needs to check Settings → Billing / Actions.**
+- PR #4: E1–E5 and E10 measured (see docs/research/macos-window-apis.md). AX focus succeeded 100/100 with p95 about 22 ms, and stacked z-order was correct 100/100.
+  ADR-0007 records the focus path and frame tolerance. 119 tests pass on main.
+- Still needed before the M1 gate: re-run E4 from the real menu-bar app, the owner visually checks E5 for flicker, and E6–E9, E11, E12.
