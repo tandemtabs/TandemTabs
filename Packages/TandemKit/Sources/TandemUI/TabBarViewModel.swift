@@ -1,4 +1,5 @@
 import CoreGraphics
+import GroupManager
 import Observation
 import TandemCore
 
@@ -30,8 +31,9 @@ public struct TabBarIntents {
 
 /// UI state for one group's tab bar.
 ///
-/// The view model applies purely visual changes (selection, order, removal) immediately so the
-/// bar feels instant, and reports each change through `intents`. The coordinator stays
+/// The view model keeps a local copy of the `WindowGroup` and applies selection, reorder and
+/// removal to it immediately (through the `Workspace` group operations from `GroupManager`), so
+/// the bar feels instant, then reports each change through `intents`. The coordinator stays
 /// authoritative: it pushes the real state back with `apply(group:statuses:)`.
 @MainActor
 @Observable
@@ -47,10 +49,13 @@ public final class TabBarViewModel {
         case next, previous, first, last
     }
 
-    public private(set) var groupID: WindowGroup.ID
-    public private(set) var groupName: String?
-    public private(set) var tabs: [TabItem]
-    public private(set) var activeTabID: Tab.ID?
+    /// The local copy of the group. Tab order is display order.
+    public private(set) var group: WindowGroup
+    public private(set) var statuses: [Tab.ID: TabStatus] = [:]
+    public var groupID: WindowGroup.ID { group.id }
+    public var groupName: String? { group.name }
+    public var activeTabID: Tab.ID? { group.activeTabID }
+    public var tabs: [TabItem] { group.tabs.map { TabItem(tab: $0, status: statuses[$0.id] ?? .bound) } }
     /// The tab with the keyboard focus ring, when the bar is being navigated by keyboard.
     public private(set) var keyboardFocusedTabID: Tab.ID?
     /// True while the tab bar has keyboard focus.
@@ -58,7 +63,7 @@ public final class TabBarViewModel {
         didSet {
             guard isKeyboardNavigating != oldValue else { return }
             if isKeyboardNavigating {
-                if keyboardFocusedTabID == nil { keyboardFocusedTabID = activeTabID ?? tabs.first?.id }
+                if keyboardFocusedTabID == nil { keyboardFocusedTabID = activeTabID ?? group.tabs.first?.id }
             }
         }
     }
@@ -71,9 +76,7 @@ public final class TabBarViewModel {
     @ObservationIgnored public var promptForGroupName: @MainActor (String?) async -> String? = { _ in nil }
 
     public init(group: WindowGroup, statuses: [Tab.ID: TabStatus] = [:]) {
-        groupID = group.id
-        groupName = group.name
-        tabs = []
+        self.group = group
         apply(group: group, statuses: statuses)
     }
 
@@ -81,14 +84,12 @@ public final class TabBarViewModel {
 
     /// Replaces the displayed state with the authoritative group. Cancels any drag whose tab vanished.
     public func apply(group: WindowGroup, statuses: [Tab.ID: TabStatus] = [:]) {
-        groupID = group.id
-        groupName = group.name
-        tabs = group.tabs.map { TabItem(tab: $0, status: statuses[$0.id] ?? .bound) }
-        if let active = group.activeTabID, contains(active) {
-            activeTabID = active
-        } else {
-            activeTabID = tabs.first?.id
+        var group = group
+        if group.activeTabID.map({ id in !group.tabs.contains { $0.id == id } }) ?? true {
+            group.activeTabID = group.tabs.first?.id
         }
+        self.group = group
+        self.statuses = statuses
         if let focused = keyboardFocusedTabID, !contains(focused) {
             keyboardFocusedTabID = isKeyboardNavigating ? activeTabID : nil
         }
@@ -96,21 +97,21 @@ public final class TabBarViewModel {
     }
 
     public func setStatus(_ status: TabStatus, for id: Tab.ID) {
-        guard let index = index(of: id) else { return }
-        tabs[index].status = status
+        guard contains(id) else { return }
+        statuses[id] = status == .bound ? nil : status
     }
 
     public func setTitle(_ title: String, for id: Tab.ID) {
         guard let index = index(of: id) else { return }
-        tabs[index].title = title
+        group.tabs[index].reference.lastKnownTitle = title
     }
 
     // MARK: Queries
 
-    public func index(of id: Tab.ID) -> Int? { tabs.firstIndex { $0.id == id } }
+    public func index(of id: Tab.ID) -> Int? { group.tabs.firstIndex { $0.id == id } }
     public func contains(_ id: Tab.ID) -> Bool { index(of: id) != nil }
     public var activeIndex: Int? { activeTabID.flatMap(index(of:)) }
-    public var tabOrder: [Tab.ID] { tabs.map(\.id) }
+    public var tabOrder: [Tab.ID] { group.tabs.map(\.id) }
 
     public var accessibilityLabel: String {
         if let groupName, !groupName.isEmpty { return "Tab group \(groupName)" }
@@ -120,8 +121,7 @@ public final class TabBarViewModel {
     // MARK: Selection
 
     public func select(_ id: Tab.ID) {
-        guard contains(id) else { return }
-        activeTabID = id
+        guard (try? mutateGroup({ ws throws(GroupStoreError) in try ws.selectTab(id) })) != nil else { return }
         if isKeyboardNavigating { keyboardFocusedTabID = id }
         intents.select(id)
     }
@@ -133,17 +133,35 @@ public final class TabBarViewModel {
 
     /// ⌃⌥1…9: numbers 1–8 pick that position, 9 always picks the last tab.
     public func selectTab(number: Int) {
-        guard !tabs.isEmpty, (1...9).contains(number) else { return }
-        let index = number == 9 ? tabs.count - 1 : number - 1
-        guard tabs.indices.contains(index) else { return }
-        select(tabs[index].id)
+        guard (1...9).contains(number) else { return }
+        let index = number == 9 ? group.tabs.count - 1 : number - 1
+        let groupID = group.id
+        guard let id = try? mutateGroup({ ws throws(GroupStoreError) in try ws.selectTab(at: index, in: groupID) })
+        else { return }
+        select(id)
     }
 
     private func selectRelative(_ offset: Int) {
-        guard !tabs.isEmpty else { return }
-        let current = activeIndex ?? 0
-        let next = (current + offset % tabs.count + tabs.count) % tabs.count
-        select(tabs[next].id)
+        let groupID = group.id
+        guard let id = try? mutateGroup({ ws throws(GroupStoreError) in
+            try ws.selectAdjacentTab(in: groupID, offset: offset)
+        }) else { return }
+        select(id)
+    }
+
+    /// Runs a `Workspace` group operation on the local group. Throws (and changes nothing)
+    /// when the operation fails. An operation that deletes the group leaves an empty group.
+    @discardableResult
+    private func mutateGroup<T>(_ operation: (inout Workspace) throws(GroupStoreError) -> T) throws(GroupStoreError) -> T {
+        var workspace = Workspace(groups: [group])
+        let result = try operation(&workspace)
+        if let updated = workspace.groups.first(where: { $0.id == group.id }) {
+            group = updated
+        } else {
+            group.tabs.removeAll()
+            group.activeTabID = nil
+        }
+        return result
     }
 
     // MARK: Removal
@@ -165,7 +183,8 @@ public final class TabBarViewModel {
     /// Returns true when the close was requested.
     @discardableResult
     public func requestCloseWindow(_ id: Tab.ID) async -> Bool {
-        guard let item = tabs.first(where: { $0.id == id }) else { return false }
+        guard let tab = group.tabs.first(where: { $0.id == id }) else { return false }
+        let item = TabItem(tab: tab, status: statuses[id] ?? .bound)
         guard await confirmCloseWindow(item), contains(id) else { return false }
         intents.closeWindow(id)
         return true
@@ -181,12 +200,14 @@ public final class TabBarViewModel {
 
     /// Removes the tab from local state and picks a neighbor if it was active.
     private func removeLocally(_ id: Tab.ID) -> Bool {
-        guard let index = index(of: id) else { return false }
+        guard let index = index(of: id),
+              (try? mutateGroup({ ws throws(GroupStoreError) in try ws.removeTab(id) })) != nil
+        else { return false }
         if drag?.tabID == id { drag = nil }
-        tabs.remove(at: index)
-        let neighbor = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id
-        if activeTabID == id { activeTabID = neighbor }
-        if keyboardFocusedTabID == id { keyboardFocusedTabID = neighbor }
+        statuses[id] = nil
+        if keyboardFocusedTabID == id {
+            keyboardFocusedTabID = group.tabs.isEmpty ? nil : group.tabs[min(index, group.tabs.count - 1)].id
+        }
         return true
     }
 
@@ -196,7 +217,7 @@ public final class TabBarViewModel {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = (trimmed?.isEmpty ?? true) ? nil : trimmed
         guard normalized != groupName else { return }
-        groupName = normalized
+        group.name = normalized
         intents.rename(normalized)
     }
 
@@ -225,11 +246,10 @@ public final class TabBarViewModel {
     }
 
     private func moveLocally(_ id: Tab.ID, to index: Int) {
-        guard let from = self.index(of: id), !tabs.isEmpty else { return }
-        let to = min(max(index, 0), tabs.count - 1)
+        guard let from = self.index(of: id) else { return }
+        let to = min(max(index, 0), group.tabs.count - 1)
         guard from != to else { return }
-        let item = tabs.remove(at: from)
-        tabs.insert(item, at: to)
+        try? mutateGroup { ws throws(GroupStoreError) in try ws.moveTab(id, toIndex: to) }
     }
 
     // MARK: Drag
@@ -273,16 +293,17 @@ public final class TabBarViewModel {
     }
 
     private func restoreOrder(_ order: [Tab.ID]) {
-        let byID = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: group.tabs.map { ($0.id, $0) })
         let restored = order.compactMap { byID[$0] }
         // Keep tabs that arrived during the drag at the end.
-        let extra = tabs.filter { !order.contains($0.id) }
-        tabs = restored + extra
+        let extra = group.tabs.filter { !order.contains($0.id) }
+        group.tabs = restored + extra
     }
 
     // MARK: Keyboard navigation
 
     public func moveKeyboardFocus(_ move: FocusMove) {
+        let tabs = group.tabs
         guard !tabs.isEmpty else { keyboardFocusedTabID = nil; return }
         let current = keyboardFocusedTabID.flatMap(index(of:)) ?? activeIndex ?? 0
         let next: Int = switch move {
