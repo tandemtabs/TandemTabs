@@ -1,9 +1,14 @@
 import AppKit
 import ApplicationServices
+import TandemUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
+    private lazy var onboarding = OnboardingWindowController()
+    #if DEBUG
+    private lazy var playground = UIPlaygroundController()
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -12,6 +17,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         item.menu = menu
         statusItem = item
+
+        if !AXIsProcessTrusted() {
+            onboarding.show()
+        }
+        #if DEBUG
+        // `-TTOpenPlayground YES` opens the UI Playground at launch (used for screenshots).
+        if UserDefaults.standard.bool(forKey: "TTOpenPlayground") {
+            playground.show()
+        }
+        switch UserDefaults.standard.string(forKey: "TTAppearance") {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
+        if let path = UserDefaults.standard.string(forKey: "TTSnapshotPath") {
+            playground.show()
+            Task { @MainActor [playground] in
+                try? await Task.sleep(for: .seconds(2))
+                await playground.writeSnapshot(to: URL(fileURLWithPath: path))
+                NSApp.terminate(nil)
+            }
+        }
+        #endif
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -22,16 +50,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if AXIsProcessTrusted() {
             menu.addItem(withTitle: "Accessibility: Granted", action: nil, keyEquivalent: "")
         } else {
-            menu.addItem(withTitle: "Grant Accessibility Access…", action: #selector(openAccessibilitySettings), keyEquivalent: "")
+            menu.addItem(withTitle: "Grant Accessibility Access…", action: #selector(showOnboarding), keyEquivalent: "")
         }
+        #if DEBUG
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "UI Playground (Debug)…", action: #selector(showPlayground), keyEquivalent: "")
+        #endif
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit TandemTabs", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
-    @objc private func openAccessibilitySettings() {
-        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
+    @objc private func showOnboarding() {
+        onboarding.show()
     }
+
+    #if DEBUG
+    @objc private func showPlayground() {
+        playground.show()
+    }
+    #endif
 }

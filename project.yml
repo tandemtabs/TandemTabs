@@ -19,6 +19,9 @@ targets:
     dependencies:
       - package: TandemKit
         product: TandemKit
+      # Debug UI Playground only (FakeWindowEngine); referenced under #if DEBUG.
+      - package: TandemKit
+        product: TandemTesting
     info:
       path: App/Info.plist
       properties:
