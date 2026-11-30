@@ -21,6 +21,24 @@ import Testing
     }
 }
 
+@Suite struct SnapshotDescriptorTests {
+    @Test func descriptorCarriesWindowIndex() {
+        let app = AppInfo(pid: 42, name: "Fixture", bundleIdentifier: "test.fixture")
+        let snapshot = AXWindowSnapshot(
+            element: .application(pid: 42), app: app, index: 3, title: "Doc",
+            frame: CGRect(x: 1, y: 2, width: 300, height: 200), role: "AXWindow", subrole: "AXStandardWindow",
+            isMinimized: false, isFullscreen: false, isMain: true, isFocused: false,
+            capabilities: [.move, .raise], cgWindowID: 99, errors: [])
+        let d = snapshot.descriptor(token: 7)
+        #expect(d.windowIndex == 3)
+        #expect(d.id == WindowIdentifier(pid: 42, token: 7))
+        #expect(d.id.cgWindowID == 99)
+        #expect(d.title == "Doc")
+        #expect(d.capabilities == [.move, .raise])
+        #expect(d.isStandardWindow)
+    }
+}
+
 @Suite struct AXFailureTests {
     let window = WindowIdentifier(pid: 5, token: 1)
 

@@ -50,7 +50,8 @@ public struct AXWindowSnapshot: Sendable {
             subrole: subrole,
             isMinimized: isMinimized,
             isFullscreen: isFullscreen,
-            capabilities: capabilities
+            capabilities: capabilities,
+            windowIndex: index
         )
     }
 }
