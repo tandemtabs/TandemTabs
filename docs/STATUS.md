@@ -24,7 +24,7 @@ Done: git repo, XcodeGen project, TandemKit package with TandemCore contracts (P
 Open: none.
 
 ### 2026-11-30, website agent: landing page
-Done: repo OMAR-AHMED-SAAD/TandemTabs-site (private). Static index.html: hero + DMG download (releases/latest/download/TandemTabs.dmg),
+Done: repo tandemtabs/TandemTabs-site (private). Static index.html: hero + DMG download (releases/latest/download/TandemTabs.dmg),
 16:9 demo video slot (assets/demo.mp4, YouTube alternative commented out, "coming soon" overlay), features, how it works, install, FAQ,
 light/dark, OG tags, and a Pages workflow. Tested locally at desktop width and 360px.
 Open: go-live requires both repos public, a release with a `TandemTabs.dmg` asset, Pages source = GitHub Actions.

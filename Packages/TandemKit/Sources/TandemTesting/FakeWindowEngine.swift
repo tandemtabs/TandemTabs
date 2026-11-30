@@ -350,7 +350,7 @@ extension FakeWindowEngine {
         }
         return [
             window(MockPID.chrome, 1, "com.google.Chrome", "Google Chrome", "TandemTabs – Project Plan – Google Docs"),
-            window(MockPID.chrome, 2, "com.google.Chrome", "Google Chrome", "Pull Request #12 · OMAR-AHMED-SAAD/TandemTabs"),
+            window(MockPID.chrome, 2, "com.google.Chrome", "Google Chrome", "Pull Request #12 · tandemtabs/TandemTabs"),
             window(MockPID.terminal, 3, "com.apple.Terminal", "Terminal", "~/TandemTabs — zsh — 120×40"),
             window(MockPID.vsCode, 4, "com.microsoft.VSCode", "Code", "TabBarViewModel.swift — TandemTabs"),
             window(MockPID.finder, 5, "com.apple.finder", "Finder", "Downloads"),

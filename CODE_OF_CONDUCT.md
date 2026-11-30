@@ -60,9 +60,9 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement by contacting the
-project maintainer through GitHub
-([OMAR-AHMED-SAAD](https://github.com/OMAR-AHMED-SAAD)), or by opening an issue in
-the [TandemTabs repository](https://github.com/OMAR-AHMED-SAAD/TandemTabs/issues)
+project maintainers through GitHub
+([tandemtabs organization](https://github.com/tandemtabs)), or by opening an issue in
+the [TandemTabs repository](https://github.com/tandemtabs/TandemTabs/issues)
 if the matter is not sensitive.
 All complaints will be reviewed and investigated promptly and fairly.
 

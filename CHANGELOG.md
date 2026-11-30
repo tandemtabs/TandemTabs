@@ -22,4 +22,4 @@ Release steps: [docs/RELEASING.md](docs/RELEASING.md).
 - Project skeleton: menu-bar app target (XcodeGen) and the `TandemKit` Swift package.
 - Architecture decisions: coordinated windows (ADR-0001), `_AXUIElementGetWindow` bridge (ADR-0002), distribution and license (ADR-0003).
 
-[Unreleased]: https://github.com/OMAR-AHMED-SAAD/TandemTabs/commits/main
+[Unreleased]: https://github.com/tandemtabs/TandemTabs/commits/main

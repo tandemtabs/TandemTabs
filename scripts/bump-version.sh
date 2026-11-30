@@ -26,7 +26,7 @@ cd "$repo_root"
 
 project_yml="project.yml"
 changelog="CHANGELOG.md"
-repo_url="https://github.com/OMAR-AHMED-SAAD/TandemTabs"
+repo_url="https://github.com/tandemtabs/TandemTabs"
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "error: working tree is not clean; commit or stash your changes first" >&2
