@@ -1,10 +1,9 @@
 name: CI
 
+# Manual only, to save Actions minutes (macOS minutes bill at 10x on private repos).
+# PRs are verified locally (swift test, xcodebuild, scripts/build-release.sh) before merge.
+# Run it from the Actions tab or with: gh workflow run ci.yml --repo tandemtabs/TandemTabs
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

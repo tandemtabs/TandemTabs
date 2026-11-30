@@ -74,13 +74,13 @@ public enum TabStatus: Sendable, Equatable {
 
 /// One tab as displayed in the tab strip. A view-only projection of `Tab`.
 public struct TabItem: Identifiable, Sendable, Equatable {
-    public let id: Tab.ID
+    public let id: GroupTab.ID
     public var title: String
     public var appName: String
     public var bundleIdentifier: String?
     public var status: TabStatus
 
-    public init(id: Tab.ID, title: String, appName: String, bundleIdentifier: String?, status: TabStatus = .bound) {
+    public init(id: GroupTab.ID, title: String, appName: String, bundleIdentifier: String?, status: TabStatus = .bound) {
         self.id = id
         self.title = title
         self.appName = appName
@@ -88,7 +88,7 @@ public struct TabItem: Identifiable, Sendable, Equatable {
         self.status = status
     }
 
-    public init(tab: Tab, status: TabStatus = .bound) {
+    public init(tab: GroupTab, status: TabStatus = .bound) {
         self.init(
             id: tab.id,
             title: tab.reference.lastKnownTitle,

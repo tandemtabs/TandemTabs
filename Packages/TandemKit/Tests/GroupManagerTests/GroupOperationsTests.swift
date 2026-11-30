@@ -4,8 +4,8 @@ import TandemCore
 import Testing
 @testable import GroupManager
 
-func makeTab(_ title: String, bundle: String = "com.example.app", frame: CGRect? = nil) -> Tab {
-    Tab(
+func makeTab(_ title: String, bundle: String = "com.example.app", frame: CGRect? = nil) -> GroupTab {
+    GroupTab(
         reference: WindowReference(
             bundleIdentifier: bundle,
             appDisplayName: "Example",
@@ -17,7 +17,7 @@ func makeTab(_ title: String, bundle: String = "com.example.app", frame: CGRect?
 }
 
 /// A workspace with one group holding tabs a, b, c (a active).
-func threeTabWorkspace() throws -> (Workspace, WindowGroup.ID, [Tab]) {
+func threeTabWorkspace() throws -> (Workspace, WindowGroup.ID, [GroupTab]) {
     let tabs = [makeTab("a"), makeTab("b"), makeTab("c")]
     var ws = Workspace()
     let gid = try ws.createGroup(with: tabs[0])
@@ -28,7 +28,7 @@ func threeTabWorkspace() throws -> (Workspace, WindowGroup.ID, [Tab]) {
 
 /// Checks the invariants every operation must keep.
 func expectInvariants(_ ws: Workspace, sourceLocation: SourceLocation = #_sourceLocation) {
-    var seen = Set<Tab.ID>()
+    var seen = Set<GroupTab.ID>()
     for group in ws.groups {
         #expect(!group.tabs.isEmpty, "empty group \(group.id)", sourceLocation: sourceLocation)
         #expect(group.tabs.contains { $0.id == group.activeTabID }, "active tab not in group", sourceLocation: sourceLocation)

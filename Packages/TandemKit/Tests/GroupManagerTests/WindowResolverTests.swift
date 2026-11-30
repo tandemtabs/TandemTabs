@@ -299,7 +299,7 @@ struct WindowResolverAssignmentTests {
     }
 
     @Test func requestFromTab() {
-        let tab = Tab(reference: ref("x"))
+        let tab = GroupTab(reference: ref("x"))
         #expect(ResolutionRequest(tab) == ResolutionRequest(tabID: tab.id, reference: tab.reference))
     }
 }

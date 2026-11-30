@@ -19,15 +19,15 @@ public struct TabLocation: Sendable, Equatable {
 /// the window (for example to `tab.preGroupFrame`).
 public struct TabRemoval: Sendable, Equatable {
     /// The removed tab, including its `preGroupFrame`.
-    public var tab: Tab
+    public var tab: GroupTab
     /// The group the tab was removed from.
     public var groupID: WindowGroup.ID
     /// True when the tab was the last one and the group was deleted with it.
     public var groupDeleted: Bool
     /// The group's active tab after the removal (nil when the group was deleted).
-    public var newActiveTabID: Tab.ID?
+    public var newActiveTabID: GroupTab.ID?
 
-    public init(tab: Tab, groupID: WindowGroup.ID, groupDeleted: Bool, newActiveTabID: Tab.ID?) {
+    public init(tab: GroupTab, groupID: WindowGroup.ID, groupDeleted: Bool, newActiveTabID: GroupTab.ID?) {
         self.tab = tab
         self.groupID = groupID
         self.groupDeleted = groupDeleted
@@ -51,7 +51,7 @@ extension Workspace {
     // MARK: Queries
 
     /// The location of a tab, or nil if no group contains it.
-    public func location(of tabID: Tab.ID) -> TabLocation? {
+    public func location(of tabID: GroupTab.ID) -> TabLocation? {
         for (groupIndex, group) in groups.enumerated() {
             if let tabIndex = group.tabs.firstIndex(where: { $0.id == tabID }) {
                 return TabLocation(groupIndex: groupIndex, tabIndex: tabIndex, groupID: group.id)
@@ -61,7 +61,7 @@ extension Workspace {
     }
 
     /// The group that contains the tab, or nil.
-    public func group(containing tabID: Tab.ID) -> WindowGroup? {
+    public func group(containing tabID: GroupTab.ID) -> WindowGroup? {
         location(of: tabID).map { groups[$0.groupIndex] }
     }
 
@@ -71,7 +71,7 @@ extension Workspace {
     }
 
     /// All tabs of all groups, in group then display order.
-    public var allTabs: [Tab] {
+    public var allTabs: [GroupTab] {
         groups.flatMap(\.tabs)
     }
 
@@ -80,7 +80,7 @@ extension Workspace {
     /// Creates a new group whose only (and active) tab is `tab`, appended after the existing groups.
     @discardableResult
     public mutating func createGroup(
-        with tab: Tab,
+        with tab: GroupTab,
         id: WindowGroup.ID = UUID(),
         name: String? = nil,
         contentFrame: CGRect? = nil,
@@ -111,7 +111,7 @@ extension Workspace {
     /// Dissolves a group ("Ungroup All") and returns its tabs in display order.
     /// The caller restores every window to its `preGroupFrame`.
     @discardableResult
-    public mutating func ungroup(_ groupID: WindowGroup.ID) throws(GroupStoreError) -> [Tab] {
+    public mutating func ungroup(_ groupID: WindowGroup.ID) throws(GroupStoreError) -> [GroupTab] {
         try deleteGroup(groupID).tabs
     }
 
@@ -120,7 +120,7 @@ extension Workspace {
     /// Inserts `tab` into a group at `index` (default: the end).
     /// - Parameter activate: make the new tab the active tab.
     public mutating func addTab(
-        _ tab: Tab,
+        _ tab: GroupTab,
         to groupID: WindowGroup.ID,
         at index: Int? = nil,
         activate: Bool = true
@@ -146,7 +146,7 @@ extension Workspace {
     /// becomes active, or the left neighbor when it was the last tab.
     /// If the group becomes empty it is deleted.
     @discardableResult
-    public mutating func removeTab(_ tabID: Tab.ID) throws(GroupStoreError) -> TabRemoval {
+    public mutating func removeTab(_ tabID: GroupTab.ID) throws(GroupStoreError) -> TabRemoval {
         guard let loc = location(of: tabID) else { throw .tabNotFound(tabID) }
         var group = groups[loc.groupIndex]
         let tab = group.tabs.remove(at: loc.tabIndex)
@@ -166,7 +166,7 @@ extension Workspace {
 
     /// Reorders a tab within its group. `index` is the tab's final position.
     /// The active tab does not change.
-    public mutating func moveTab(_ tabID: Tab.ID, toIndex index: Int) throws(GroupStoreError) {
+    public mutating func moveTab(_ tabID: GroupTab.ID, toIndex index: Int) throws(GroupStoreError) {
         guard let loc = location(of: tabID) else { throw .tabNotFound(tabID) }
         let count = groups[loc.groupIndex].tabs.count
         guard (0..<count).contains(index) else {
@@ -181,7 +181,7 @@ extension Workspace {
     /// - Returns: the removal from the source group.
     @discardableResult
     public mutating func moveTab(
-        _ tabID: Tab.ID,
+        _ tabID: GroupTab.ID,
         toGroup destinationID: WindowGroup.ID,
         at index: Int? = nil,
         activate: Bool = true
@@ -220,10 +220,21 @@ extension Workspace {
         try deleteGroup(sourceID)
     }
 
+    // MARK: Naming
+
+    /// Renames a group. Empty or whitespace-only names clear the name (nil).
+    public mutating func renameGroup(_ groupID: WindowGroup.ID, to name: String?) throws(GroupStoreError) {
+        guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else {
+            throw .groupNotFound(groupID)
+        }
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        groups[groupIndex].name = (trimmed?.isEmpty ?? true) ? nil : trimmed
+    }
+
     // MARK: Selection
 
     /// Makes a tab the active tab of its group.
-    public mutating func selectTab(_ tabID: Tab.ID) throws(GroupStoreError) {
+    public mutating func selectTab(_ tabID: GroupTab.ID) throws(GroupStoreError) {
         guard let loc = location(of: tabID) else { throw .tabNotFound(tabID) }
         groups[loc.groupIndex].activeTabID = tabID
     }
@@ -234,7 +245,7 @@ extension Workspace {
     public mutating func selectAdjacentTab(
         in groupID: WindowGroup.ID,
         offset: Int
-    ) throws(GroupStoreError) -> Tab.ID {
+    ) throws(GroupStoreError) -> GroupTab.ID {
         guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else {
             throw .groupNotFound(groupID)
         }
@@ -252,7 +263,7 @@ extension Workspace {
     public mutating func selectTab(
         at index: Int,
         in groupID: WindowGroup.ID
-    ) throws(GroupStoreError) -> Tab.ID {
+    ) throws(GroupStoreError) -> GroupTab.ID {
         guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else {
             throw .groupNotFound(groupID)
         }

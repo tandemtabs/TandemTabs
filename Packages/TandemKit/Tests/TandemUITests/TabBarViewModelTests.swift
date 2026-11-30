@@ -8,11 +8,11 @@ import Testing
 @MainActor
 final class IntentRecorder {
     enum Event: Equatable {
-        case select(Tab.ID)
-        case reorder([Tab.ID])
-        case remove(Tab.ID)
-        case detach(Tab.ID, CGPoint?)
-        case closeWindow(Tab.ID)
+        case select(GroupTab.ID)
+        case reorder([GroupTab.ID])
+        case remove(GroupTab.ID)
+        case detach(GroupTab.ID, CGPoint?)
+        case closeWindow(GroupTab.ID)
         case ungroupAll
         case rename(String?)
         case addTab
@@ -37,7 +37,7 @@ final class IntentRecorder {
 @MainActor
 func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> WindowGroup {
     let tabs = (0..<count).map { i in
-        Tab(reference: WindowReference(
+        GroupTab(reference: WindowReference(
             bundleIdentifier: "com.example.app\(i)", appDisplayName: "App \(i)", lastKnownTitle: "Window \(i)"
         ))
     }
@@ -49,7 +49,7 @@ func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> 
     let group: WindowGroup
     let model: TabBarViewModel
     let recorder = IntentRecorder()
-    var ids: [Tab.ID] { group.tabs.map(\.id) }
+    var ids: [GroupTab.ID] { group.tabs.map(\.id) }
 
     init() {
         group = makeGroup()

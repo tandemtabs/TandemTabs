@@ -230,7 +230,7 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func focusWindow(for id: TandemCore.Tab.ID) {
+    private func focusWindow(for id: GroupTab.ID) {
         state.refreshActive()
         guard let window = state.windowIDs[id] else { return }
         Task {
@@ -332,10 +332,10 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
 @Observable
 final class PlaygroundState {
     var group = WindowGroup(name: "Playground")
-    var windowIDs: [TandemCore.Tab.ID: WindowIdentifier] = [:]
-    var statuses: [TandemCore.Tab.ID: TabStatus] = [:]
+    var windowIDs: [GroupTab.ID: WindowIdentifier] = [:]
+    var statuses: [GroupTab.ID: TabStatus] = [:]
     var log: [String] = []
-    var active: TandemCore.Tab?
+    var active: GroupTab?
     var openedCount = 0
 
     func load(windows: [WindowDescriptor]) {
@@ -347,8 +347,8 @@ final class PlaygroundState {
     }
 
     @discardableResult
-    func appendTab(for descriptor: WindowDescriptor) -> TandemCore.Tab.ID {
-        let tab = TandemCore.Tab(reference: WindowReference(
+    func appendTab(for descriptor: WindowDescriptor) -> GroupTab.ID {
+        let tab = GroupTab(reference: WindowReference(
             bundleIdentifier: descriptor.bundleIdentifier ?? "",
             appDisplayName: descriptor.appName,
             lastKnownTitle: descriptor.title,
@@ -359,28 +359,28 @@ final class PlaygroundState {
         return tab.id
     }
 
-    func removeTab(_ id: TandemCore.Tab.ID) {
+    func removeTab(_ id: GroupTab.ID) {
         group.tabs.removeAll { $0.id == id }
         windowIDs[id] = nil
         statuses[id] = nil
         if group.activeTabID == id { group.activeTabID = group.tabs.first?.id }
     }
 
-    func reorder(_ order: [TandemCore.Tab.ID]) {
+    func reorder(_ order: [GroupTab.ID]) {
         let byID = Dictionary(uniqueKeysWithValues: group.tabs.map { ($0.id, $0) })
         group.tabs = order.compactMap { byID[$0] }
     }
 
-    func setTitle(_ title: String, for id: TandemCore.Tab.ID) {
+    func setTitle(_ title: String, for id: GroupTab.ID) {
         guard let index = group.tabs.firstIndex(where: { $0.id == id }) else { return }
         group.tabs[index].reference.lastKnownTitle = title
     }
 
-    func tabID(for window: WindowIdentifier) -> TandemCore.Tab.ID? {
+    func tabID(for window: WindowIdentifier) -> GroupTab.ID? {
         windowIDs.first { $0.value == window }?.key
     }
 
-    func title(for id: TandemCore.Tab.ID) -> String? {
+    func title(for id: GroupTab.ID) -> String? {
         group.tabs.first { $0.id == id }?.reference.lastKnownTitle
     }
 

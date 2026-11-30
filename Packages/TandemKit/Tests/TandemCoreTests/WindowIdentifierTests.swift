@@ -12,7 +12,7 @@ import Testing
 @Test func modelsRoundTripThroughJSON() throws {
     let ref = WindowReference(bundleIdentifier: "com.apple.Terminal", appDisplayName: "Terminal",
                               lastKnownTitle: "zsh", lastKnownFrame: .init(x: 1, y: 2, width: 3, height: 4))
-    let tab = Tab(reference: ref)
+    let tab = GroupTab(reference: ref)
     let ws = Workspace(groups: [WindowGroup(tabs: [tab], activeTabID: tab.id)])
     let data = try JSONEncoder().encode(ws)
     #expect(try JSONDecoder().decode(Workspace.self, from: data) == ws)

@@ -8,16 +8,16 @@ import TandemCore
 public struct TabBarIntents {
     /// Make this tab the group's active tab (raise its window). Also sent when the active tab is
     /// clicked again, so the coordinator can re-raise a buried window.
-    public var select: @MainActor (Tab.ID) -> Void = { _ in }
+    public var select: @MainActor (GroupTab.ID) -> Void = { _ in }
     /// The full tab order after a reorder (sent once per completed drag or keyboard move).
-    public var reorder: @MainActor ([Tab.ID]) -> Void = { _ in }
+    public var reorder: @MainActor ([GroupTab.ID]) -> Void = { _ in }
     /// Remove the tab from the group. Must never close the window.
-    public var remove: @MainActor (Tab.ID) -> Void = { _ in }
+    public var remove: @MainActor (GroupTab.ID) -> Void = { _ in }
     /// Detach the tab into its own window position. The point is where the drag ended, in global
     /// top-left coordinates, or nil when detached from a menu.
-    public var detach: @MainActor (Tab.ID, CGPoint?) -> Void = { _, _ in }
+    public var detach: @MainActor (GroupTab.ID, CGPoint?) -> Void = { _, _ in }
     /// Close the real window. Only sent after the user confirmed.
-    public var closeWindow: @MainActor (Tab.ID) -> Void = { _ in }
+    public var closeWindow: @MainActor (GroupTab.ID) -> Void = { _ in }
     public var ungroupAll: @MainActor () -> Void = {}
     /// The new group name, or nil to clear it.
     public var rename: @MainActor (String?) -> Void = { _ in }
@@ -39,8 +39,8 @@ public struct TabBarIntents {
 @Observable
 public final class TabBarViewModel {
     public struct DragState: Equatable, Sendable {
-        public let tabID: Tab.ID
-        public let originalOrder: [Tab.ID]
+        public let tabID: GroupTab.ID
+        public let originalOrder: [GroupTab.ID]
         /// The tab has been pulled far enough out of the bar that releasing it detaches it.
         public var isDetaching: Bool
     }
@@ -51,13 +51,13 @@ public final class TabBarViewModel {
 
     /// The local copy of the group. Tab order is display order.
     public private(set) var group: WindowGroup
-    public private(set) var statuses: [Tab.ID: TabStatus] = [:]
+    public private(set) var statuses: [GroupTab.ID: TabStatus] = [:]
     public var groupID: WindowGroup.ID { group.id }
     public var groupName: String? { group.name }
-    public var activeTabID: Tab.ID? { group.activeTabID }
+    public var activeTabID: GroupTab.ID? { group.activeTabID }
     public var tabs: [TabItem] { group.tabs.map { TabItem(tab: $0, status: statuses[$0.id] ?? .bound) } }
     /// The tab with the keyboard focus ring, when the bar is being navigated by keyboard.
-    public private(set) var keyboardFocusedTabID: Tab.ID?
+    public private(set) var keyboardFocusedTabID: GroupTab.ID?
     /// True while the tab bar has keyboard focus.
     public var isKeyboardNavigating = false {
         didSet {
@@ -75,7 +75,7 @@ public final class TabBarViewModel {
     /// Asks the user for a group name. Returns nil when cancelled, "" to clear the name.
     @ObservationIgnored public var promptForGroupName: @MainActor (String?) async -> String? = { _ in nil }
 
-    public init(group: WindowGroup, statuses: [Tab.ID: TabStatus] = [:]) {
+    public init(group: WindowGroup, statuses: [GroupTab.ID: TabStatus] = [:]) {
         self.group = group
         apply(group: group, statuses: statuses)
     }
@@ -83,7 +83,7 @@ public final class TabBarViewModel {
     // MARK: Coordinator updates
 
     /// Replaces the displayed state with the authoritative group. Cancels any drag whose tab vanished.
-    public func apply(group: WindowGroup, statuses: [Tab.ID: TabStatus] = [:]) {
+    public func apply(group: WindowGroup, statuses: [GroupTab.ID: TabStatus] = [:]) {
         var group = group
         if group.activeTabID.map({ id in !group.tabs.contains { $0.id == id } }) ?? true {
             group.activeTabID = group.tabs.first?.id
@@ -96,22 +96,22 @@ public final class TabBarViewModel {
         if let drag, !contains(drag.tabID) { self.drag = nil }
     }
 
-    public func setStatus(_ status: TabStatus, for id: Tab.ID) {
+    public func setStatus(_ status: TabStatus, for id: GroupTab.ID) {
         guard contains(id) else { return }
         statuses[id] = status == .bound ? nil : status
     }
 
-    public func setTitle(_ title: String, for id: Tab.ID) {
+    public func setTitle(_ title: String, for id: GroupTab.ID) {
         guard let index = index(of: id) else { return }
         group.tabs[index].reference.lastKnownTitle = title
     }
 
     // MARK: Queries
 
-    public func index(of id: Tab.ID) -> Int? { group.tabs.firstIndex { $0.id == id } }
-    public func contains(_ id: Tab.ID) -> Bool { index(of: id) != nil }
+    public func index(of id: GroupTab.ID) -> Int? { group.tabs.firstIndex { $0.id == id } }
+    public func contains(_ id: GroupTab.ID) -> Bool { index(of: id) != nil }
     public var activeIndex: Int? { activeTabID.flatMap(index(of:)) }
-    public var tabOrder: [Tab.ID] { group.tabs.map(\.id) }
+    public var tabOrder: [GroupTab.ID] { group.tabs.map(\.id) }
 
     public var accessibilityLabel: String {
         if let groupName, !groupName.isEmpty { return "Tab group \(groupName)" }
@@ -120,7 +120,7 @@ public final class TabBarViewModel {
 
     // MARK: Selection
 
-    public func select(_ id: Tab.ID) {
+    public func select(_ id: GroupTab.ID) {
         guard (try? mutateGroup({ ws throws(GroupStoreError) in try ws.selectTab(id) })) != nil else { return }
         if isKeyboardNavigating { keyboardFocusedTabID = id }
         intents.select(id)
@@ -167,13 +167,13 @@ public final class TabBarViewModel {
     // MARK: Removal
 
     /// The ✕ button: removes the tab from the group. The window stays open.
-    public func remove(_ id: Tab.ID) {
+    public func remove(_ id: GroupTab.ID) {
         guard removeLocally(id) else { return }
         intents.remove(id)
     }
 
     /// Detaches the tab. `point` is in global top-left coordinates.
-    public func detach(_ id: Tab.ID, at point: CGPoint? = nil) {
+    public func detach(_ id: GroupTab.ID, at point: CGPoint? = nil) {
         guard removeLocally(id) else { return }
         intents.detach(id, point)
     }
@@ -182,7 +182,7 @@ public final class TabBarViewModel {
     /// The tab stays until the engine reports the window gone (the app may show a save prompt).
     /// Returns true when the close was requested.
     @discardableResult
-    public func requestCloseWindow(_ id: Tab.ID) async -> Bool {
+    public func requestCloseWindow(_ id: GroupTab.ID) async -> Bool {
         guard let tab = group.tabs.first(where: { $0.id == id }) else { return false }
         let item = TabItem(tab: tab, status: statuses[id] ?? .bound)
         guard await confirmCloseWindow(item), contains(id) else { return false }
@@ -199,7 +199,7 @@ public final class TabBarViewModel {
     }
 
     /// Removes the tab from local state and picks a neighbor if it was active.
-    private func removeLocally(_ id: Tab.ID) -> Bool {
+    private func removeLocally(_ id: GroupTab.ID) -> Bool {
         guard let index = index(of: id),
               (try? mutateGroup({ ws throws(GroupStoreError) in try ws.removeTab(id) })) != nil
         else { return false }
@@ -233,19 +233,19 @@ public final class TabBarViewModel {
     // MARK: Reorder
 
     /// Moves a tab to `index` (clamped) and reports the new order.
-    public func move(_ id: Tab.ID, to index: Int) {
+    public func move(_ id: GroupTab.ID, to index: Int) {
         let before = tabOrder
         moveLocally(id, to: index)
         if tabOrder != before { intents.reorder(tabOrder) }
     }
 
     /// Moves a tab one or more positions left (negative) or right (positive).
-    public func move(_ id: Tab.ID, by offset: Int) {
+    public func move(_ id: GroupTab.ID, by offset: Int) {
         guard let current = index(of: id) else { return }
         move(id, to: current + offset)
     }
 
-    private func moveLocally(_ id: Tab.ID, to index: Int) {
+    private func moveLocally(_ id: GroupTab.ID, to index: Int) {
         guard let from = self.index(of: id) else { return }
         let to = min(max(index, 0), group.tabs.count - 1)
         guard from != to else { return }
@@ -254,7 +254,7 @@ public final class TabBarViewModel {
 
     // MARK: Drag
 
-    public func beginDrag(_ id: Tab.ID) {
+    public func beginDrag(_ id: GroupTab.ID) {
         guard contains(id) else { return }
         drag = DragState(tabID: id, originalOrder: tabOrder, isDetaching: false)
     }
@@ -292,7 +292,7 @@ public final class TabBarViewModel {
         restoreOrder(drag.originalOrder)
     }
 
-    private func restoreOrder(_ order: [Tab.ID]) {
+    private func restoreOrder(_ order: [GroupTab.ID]) {
         let byID = Dictionary(uniqueKeysWithValues: group.tabs.map { ($0.id, $0) })
         let restored = order.compactMap { byID[$0] }
         // Keep tabs that arrived during the drag at the end.
@@ -315,7 +315,7 @@ public final class TabBarViewModel {
         keyboardFocusedTabID = tabs[next].id
     }
 
-    public func setKeyboardFocus(_ id: Tab.ID?) {
+    public func setKeyboardFocus(_ id: GroupTab.ID?) {
         guard let id else { keyboardFocusedTabID = nil; return }
         if contains(id) { keyboardFocusedTabID = id }
     }
