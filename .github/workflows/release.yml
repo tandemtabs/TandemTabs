@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (dry run: uploads the DMG as a workflow artifact, no GitHub Release)"
+        required: true
+        default: "0.0.0-dryrun"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  XCODE_VERSION: "26.6"
+
+jobs:
+  release:
+    name: Build, sign & publish
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # Mapped to env so steps can test for presence (secrets cannot be used in `if:`).
+      MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          if [[ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          else
+            echo "::warning::Xcode ${XCODE_VERSION} not installed; using the runner default"
+          fi
+          xcodebuild -version
+
+      - name: Derive version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            raw="${GITHUB_REF_NAME}"
+          else
+            raw="${INPUT_VERSION}"
+          fi
+          version="${raw#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$raw' is not a SemVer version (x.y.z or x.y.z-prerelease)"
+            exit 1
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          {
+            echo "version=${version}"
+            echo "tag=v${version}"
+            echo "prerelease=${prerelease}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building TandemTabs ${version} (build ${GITHUB_RUN_NUMBER}), prerelease=${prerelease}"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Import Developer ID certificate
+        if: env.MACOS_CERTIFICATE_P12_BASE64 != ''
+        env:
+          DEVELOPER_ID_APPLICATION_SECRET: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+        run: |
+          keychain="${RUNNER_TEMP}/tandemtabs-signing.keychain-db"
+          keychain_password="$(openssl rand -base64 32)"
+          p12="${RUNNER_TEMP}/certificate.p12"
+          echo "$MACOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$p12"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          # Prepend the temporary keychain to the user search list.
+          existing="$(security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"$//')"
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "$keychain" $existing
+          rm -f "$p12"
+
+          identity="${DEVELOPER_ID_APPLICATION_SECRET:-}"
+          if [[ -z "$identity" ]]; then
+            identity="$(security find-identity -v -p codesigning "$keychain" \
+              | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -n1)"
+          fi
+          if [[ -z "$identity" ]]; then
+            echo "::error::No 'Developer ID Application' identity found in the imported certificate"
+            exit 1
+          fi
+          echo "Using signing identity: ${identity}"
+          {
+            echo "DEVELOPER_ID_APPLICATION=${identity}"
+            echo "KEYCHAIN_PATH=${keychain}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build, sign, package (and notarize)
+        id: build
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: scripts/build-release.sh "${{ steps.version.outputs.version }}" "${GITHUB_RUN_NUMBER}"
+
+      - name: Add stable-named copy
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp "build/TandemTabs-${VERSION}.dmg" build/TandemTabs.dmg
+          ls -l build/*.dmg build/*.sha256
+
+      - name: Upload DMG artifact (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TandemTabs-${{ steps.version.outputs.version }}
+          path: |
+            build/TandemTabs-${{ steps.version.outputs.version }}.dmg
+            build/TandemTabs-${{ steps.version.outputs.version }}.dmg.sha256
+            build/TandemTabs.dmg
+          retention-days: 14
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          SIGNED: ${{ steps.build.outputs.signed }}
+        run: |
+          flags=(--verify-tag --generate-notes --title "TandemTabs ${VERSION}")
+          if [[ "$PRERELEASE" == "true" ]]; then
+            flags+=(--prerelease)
+          fi
+          if [[ "$SIGNED" == "true" ]]; then
+            notes="Download **TandemTabs-${VERSION}.dmg**, open it and drag TandemTabs to Applications. Checksum: \`TandemTabs-${VERSION}.dmg.sha256\`."
+          else
+            notes="Download **TandemTabs-${VERSION}.dmg**, open it and drag TandemTabs to Applications. This build is **not notarized**: on first launch macOS blocks it; open System Settings > Privacy & Security and click **Open Anyway** (details in the README). Checksum: \`TandemTabs-${VERSION}.dmg.sha256\`."
+          fi
+          gh release create "$TAG" "${flags[@]}" --notes "$notes" \
+            "build/TandemTabs-${VERSION}.dmg" \
+            "build/TandemTabs-${VERSION}.dmg.sha256" \
+            build/TandemTabs.dmg
+
+      - name: Remove temporary keychain
+        if: always()
+        run: |
+          if [[ -n "${KEYCHAIN_PATH:-}" && -f "$KEYCHAIN_PATH" ]]; then
+            security delete-keychain "$KEYCHAIN_PATH"
+          fi
