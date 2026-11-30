@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/wordmark.png" alt="TandemTabs" width="440"></p>
+
 # TandemTabs
 
 [![CI](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml)
