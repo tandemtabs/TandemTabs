@@ -45,7 +45,7 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
 
 ### 2026-11-30, lead: merged PR #1 (release pipeline) and PR #4 (window spike)
 - PR #1: I ran build-release.sh locally on the code merged with main; it produced TandemTabs-0.1.0.dmg plus a checksum. GitHub Actions runs fail with
-  `startup_failure` before any job starts (account/billing level, private repo). **The owner needs to check Settings → Billing / Actions.**
+  `startup_failure` before any job starts (account/billing level, private repo). Owner decision (2026-11-30): repos stay private and are not moved; CI is verified locally with scripts/build-release.sh until billing is changed.
 - PR #4: E1–E5 and E10 measured (see docs/research/macos-window-apis.md). AX focus succeeded 100/100 with p95 about 22 ms, and stacked z-order was correct 100/100.
   ADR-0007 records the focus path and frame tolerance. 119 tests pass on main.
 - Still needed before the M1 gate: re-run E4 from the real menu-bar app, the owner visually checks E5 for flicker, and E6–E9, E11, E12.
