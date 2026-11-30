@@ -28,6 +28,8 @@ public struct WindowDescriptor: Sendable, Equatable, Identifiable {
     public var isMinimized: Bool
     public var isFullscreen: Bool
     public var capabilities: WindowCapabilities
+    /// Index in the app's AX window list at discovery time (ADR-0006). Feeds `WindowReference.windowIndexHint`.
+    public var windowIndex: Int?
 
     public init(
         id: WindowIdentifier,
@@ -39,7 +41,8 @@ public struct WindowDescriptor: Sendable, Equatable, Identifiable {
         subrole: String? = "AXStandardWindow",
         isMinimized: Bool = false,
         isFullscreen: Bool = false,
-        capabilities: WindowCapabilities = .all
+        capabilities: WindowCapabilities = .all,
+        windowIndex: Int? = nil
     ) {
         self.id = id
         self.bundleIdentifier = bundleIdentifier
@@ -51,6 +54,7 @@ public struct WindowDescriptor: Sendable, Equatable, Identifiable {
         self.isMinimized = isMinimized
         self.isFullscreen = isFullscreen
         self.capabilities = capabilities
+        self.windowIndex = windowIndex
     }
 
     /// True for ordinary document/app windows, which are the only windows TandemTabs groups.
