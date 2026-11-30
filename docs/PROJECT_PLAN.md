@@ -547,7 +547,7 @@ sync, collaboration, plugins, and Mac App Store distribution.
 
 ## 15. Decisions (resolved 2026-11-30)
 
-1. **Bundle ID:** `io.github.omar-ahmed-saad.TandemTabs` (Debug builds add `.dev`).
+1. **Bundle ID:** `io.github.tandemtabs.TandemTabs` (Debug builds add `.dev`).
 2. **Minimum macOS:** 14.
 3. **Private API:** `_AXUIElementGetWindow` approved behind `PrivateBridge` (ADR-0002).
 4. **License / price:** open source, MIT, free (ADR-0003).

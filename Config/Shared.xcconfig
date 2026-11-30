@@ -1,5 +1,5 @@
 // Shared build settings. Personal values (DEVELOPMENT_TEAM) go in Local.xcconfig (gitignored).
-TT_BUNDLE_ID_BASE = io.github.omar-ahmed-saad.TandemTabs
+TT_BUNDLE_ID_BASE = io.github.tandemtabs.TandemTabs
 MACOSX_DEPLOYMENT_TARGET = 14.0
 SWIFT_VERSION = 6.0
 SWIFT_STRICT_CONCURRENCY = complete
