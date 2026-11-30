@@ -63,12 +63,12 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
             bar.cacheDisplay(in: bar.bounds, to: rep)
             return rep
         }
-        func settle() async { try? await Task.sleep(for: .milliseconds(400)) }
+        func settle() async { try? await Task.sleep(for: .milliseconds(900)) }
         var reps: [NSBitmapImageRep] = []
         if let rep = render() { reps.append(rep) }
         let ids = model.tabOrder
-        if ids.count >= 4 {
-            state.statuses = [ids[1]: .disconnected, ids[2]: .ambiguous(candidates: 2), ids[3]: .unresponsive]
+        if ids.count >= 5 {
+            state.statuses = [ids[1]: .disconnected, ids[2]: .ambiguous(candidates: 2), ids[3]: .unresponsive, ids[4]: .minimized]
             push()
             await settle()
             if let rep = render() { reps.append(rep) }
@@ -127,6 +127,8 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
             disconnectActive: { [weak self] in self?.setActiveStatus(.disconnected) },
             ambiguousActive: { [weak self] in self?.setActiveStatus(.ambiguous(candidates: 2)) },
             searchingActive: { [weak self] in self?.setActiveStatus(.searching) },
+            minimizeActive: { [weak self] in self?.setActiveStatus(.minimized) },
+            fullscreenActive: { [weak self] in self?.setActiveStatus(.fullscreenUnsupported) },
             hangActiveApp: { [weak self] in Task { await self?.hangActiveApp() } },
             clearStatuses: { [weak self] in Task { await self?.clearStatuses() } },
             closeActiveExternally: { [weak self] in Task { await self?.closeActiveExternally() } },
@@ -139,6 +141,11 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
         model.intents.select = { [weak self] id in
             guard let self else { return }
             state.group.activeTabID = id
+            if state.statuses[id] == .minimized {
+                state.statuses[id] = nil
+                state.log("de-minimize \(state.title(for: id) ?? "?")")
+                push()
+            }
             focusWindow(for: id)
         }
         model.intents.reorder = { [weak self] order in
@@ -214,6 +221,11 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
         state.refreshActive()
         if let id = tabBar?.viewModel.activeTabID {
             state.group.activeTabID = id
+            if state.statuses[id] == .minimized {
+                state.statuses[id] = nil
+                state.log("de-minimize \(state.title(for: id) ?? "?")")
+                push()
+            }
             focusWindow(for: id)
         }
     }
@@ -390,6 +402,8 @@ struct PlaygroundActions {
     let disconnectActive: () -> Void
     let ambiguousActive: () -> Void
     let searchingActive: () -> Void
+    let minimizeActive: () -> Void
+    let fullscreenActive: () -> Void
     let hangActiveApp: () -> Void
     let clearStatuses: () -> Void
     let closeActiveExternally: () -> Void
@@ -458,6 +472,10 @@ private struct PlaygroundView: View {
                 GridRow {
                     Button("Retitle active", action: actions.renameActiveExternally)
                     Button("Close active (app)", action: actions.closeActiveExternally)
+                }
+                GridRow {
+                    Button("Minimize active", action: actions.minimizeActive)
+                    Button("Fullscreen active", action: actions.fullscreenActive)
                 }
                 GridRow {
                     Button("All bound", action: actions.clearStatuses)

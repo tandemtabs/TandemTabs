@@ -47,7 +47,9 @@ struct TabStripView: View {
             if isFocused != navigating { isFocused = navigating }
         }
         .onChange(of: isFocused) { _, focused in
-            if model.isKeyboardNavigating != focused { model.isKeyboardNavigating = focused }
+            // Keyboard navigation is started only by `TabBarController.beginKeyboardNavigation()`;
+            // SwiftUI may focus the strip on its own in the non-key panel, so only losing focus ends it.
+            if !focused, model.isKeyboardNavigating { model.endKeyboardNavigation() }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(model.accessibilityLabel)
@@ -58,7 +60,7 @@ struct TabStripView: View {
 
     private var barBackground: some View {
         UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-            .fill(Color(nsColor: .underPageBackgroundColor))
+            .fill(Color(nsColor: .windowBackgroundColor))
             .overlay(alignment: .bottom) {
                 Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 1)
             }
@@ -95,7 +97,7 @@ struct TabStripView: View {
             item: item,
             icon: icons.icon(forBundleIdentifier: item.bundleIdentifier),
             isActive: model.activeTabID == item.id,
-            isKeyboardFocused: isFocused && model.keyboardFocusedTabID == item.id,
+            isKeyboardFocused: isFocused && model.isKeyboardNavigating && model.keyboardFocusedTabID == item.id,
             isDragged: isDragged,
             isDetaching: isDetaching,
             animation: animation,
@@ -244,11 +246,11 @@ private struct TabCell: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 16, height: 16)
-                .saturation(item.status.isDetachedFromWindow ? 0 : 1)
-                .opacity(item.status.isDetachedFromWindow ? 0.55 : 1)
+                .saturation(item.status.isDimmed ? 0 : 1)
+                .opacity(item.status.isDimmed ? 0.55 : 1)
             Text(item.displayTitle)
                 .font(.system(size: 12, weight: isActive ? .semibold : .regular))
-                .foregroundStyle(item.status.isDetachedFromWindow ? .secondary : .primary)
+                .foregroundStyle(item.status.isDimmed ? .secondary : .primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -298,7 +300,7 @@ private struct TabCell: View {
         } else if let symbol = item.status.symbolName {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(item.status == .disconnected ? Color.secondary : Color.orange)
+                .foregroundStyle(item.status == .disconnected || item.status == .minimized ? Color.secondary : Color.orange)
         }
     }
 
