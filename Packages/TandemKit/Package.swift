@@ -1,0 +1,28 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "TandemKit",
+    platforms: [.macOS(.v14)],
+    products: [
+        .library(
+            name: "TandemKit",
+            targets: ["TandemCore", "PrivateBridge", "WindowEngine", "Persistence", "GroupManager", "TandemUI"]
+        ),
+        .library(name: "TandemTesting", targets: ["TandemTesting"]),
+    ],
+    targets: [
+        // Shared models, protocols, errors. No AppKit. Owned by the Tech Lead.
+        .target(name: "TandemCore"),
+        // The ONLY place private symbols may live (see ADR-0002).
+        .target(name: "PrivateBridge"),
+        .target(name: "WindowEngine", dependencies: ["TandemCore", "PrivateBridge"]),
+        .target(name: "Persistence", dependencies: ["TandemCore"]),
+        .target(name: "GroupManager", dependencies: ["TandemCore", "Persistence"]),
+        .target(name: "TandemUI", dependencies: ["TandemCore", "GroupManager"]),
+        .target(name: "TandemTesting", dependencies: ["TandemCore"]),
+        .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
+        .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemTesting"]),
+        .testTarget(name: "PersistenceTests", dependencies: ["Persistence"]),
+    ]
+)

@@ -1,0 +1,4 @@
+#include "Shared.xcconfig"
+// Separate bundle ID so the dev build has its own Accessibility (TCC) grant.
+TT_BUNDLE_ID = $(TT_BUNDLE_ID_BASE).dev
+#include? "Local.xcconfig"

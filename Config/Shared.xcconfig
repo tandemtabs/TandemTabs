@@ -1,0 +1,9 @@
+// Shared build settings. Personal values (DEVELOPMENT_TEAM) go in Local.xcconfig (gitignored).
+TT_BUNDLE_ID_BASE = io.github.omar-ahmed-saad.TandemTabs
+MACOSX_DEPLOYMENT_TARGET = 14.0
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+ENABLE_HARDENED_RUNTIME = YES
+CODE_SIGN_STYLE = Automatic
+// Default: ad-hoc signing. Local.xcconfig overrides this with a real identity.
+CODE_SIGN_IDENTITY = -

@@ -1,0 +1,3 @@
+#include "Shared.xcconfig"
+TT_BUNDLE_ID = $(TT_BUNDLE_ID_BASE)
+#include? "Local.xcconfig"

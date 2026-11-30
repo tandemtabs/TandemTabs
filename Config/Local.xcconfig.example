@@ -1,0 +1,6 @@
+// Copy to Config/Local.xcconfig (gitignored) and fill in your Apple team ID
+// (the OU field of your signing certificate, not the ID in parentheses).
+// A stable signing identity keeps the Accessibility grant across rebuilds.
+// Without this file, builds are ad-hoc signed ("Sign to Run Locally").
+DEVELOPMENT_TEAM = XXXXXXXXXX
+CODE_SIGN_IDENTITY = Apple Development
