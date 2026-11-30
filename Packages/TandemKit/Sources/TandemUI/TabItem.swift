@@ -10,10 +10,25 @@ public enum TabStatus: Sendable, Equatable {
     case disconnected
     case ambiguous(candidates: Int)
     case unresponsive
+    /// The window is minimized. Shown dimmed; selecting the tab de-minimizes it.
+    case minimized
+    /// The window is in native fullscreen, which a group cannot contain.
+    case fullscreenUnsupported
 
-    public init(binding: BindingState, isUnresponsive: Bool = false) {
+    /// Combines the binding with live window facts. Priority: no window > unresponsive >
+    /// fullscreen > minimized > bound.
+    public init(binding: BindingState, isUnresponsive: Bool = false, window: WindowDescriptor? = nil) {
         switch binding {
-        case .bound: self = isUnresponsive ? .unresponsive : .bound
+        case .bound:
+            if isUnresponsive {
+                self = .unresponsive
+            } else if window?.isFullscreen == true {
+                self = .fullscreenUnsupported
+            } else if window?.isMinimized == true {
+                self = .minimized
+            } else {
+                self = .bound
+            }
         case .searching: self = .searching
         case .disconnected: self = .disconnected
         case let .ambiguous(candidates): self = .ambiguous(candidates: candidates.count)
@@ -23,11 +38,11 @@ public enum TabStatus: Sendable, Equatable {
     /// True when the tab should show a status badge.
     public var needsIndicator: Bool { self != .bound }
 
-    /// True when the tab has no usable live window.
-    public var isDetachedFromWindow: Bool {
+    /// True when the tab is drawn dimmed (no usable live window, or the window is minimized).
+    public var isDimmed: Bool {
         switch self {
-        case .disconnected, .searching, .ambiguous: true
-        case .bound, .unresponsive: false
+        case .disconnected, .searching, .ambiguous, .minimized: true
+        case .bound, .unresponsive, .fullscreenUnsupported: false
         }
     }
 
@@ -38,6 +53,8 @@ public enum TabStatus: Sendable, Equatable {
         case .disconnected: "bolt.horizontal.circle"
         case .ambiguous: "questionmark.circle"
         case .unresponsive: "hourglass"
+        case .minimized: "arrow.down.right.and.arrow.up.left"
+        case .fullscreenUnsupported: "arrow.up.left.and.arrow.down.right"
         }
     }
 
@@ -49,6 +66,8 @@ public enum TabStatus: Sendable, Equatable {
         case .disconnected: "Disconnected: the window is not open"
         case let .ambiguous(count): "Ambiguous: \(count) windows match"
         case .unresponsive: "App not responding"
+        case .minimized: "Minimized: select to restore"
+        case .fullscreenUnsupported: "Full screen: not supported in a group"
         }
     }
 }
