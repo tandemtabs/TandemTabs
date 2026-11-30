@@ -10,12 +10,12 @@ The auto-resume job reads this file to decide what to do next.
 ## Tracks
 | Track | Owner | Branch | State |
 |---|---|---|---|
-| Window Platform spike (E1–E12 tooling + research doc) | agent: window-platform | `feat/window-spike` | todo |
-| Groups & Persistence (model ops, resolver, JSON store) | agent: groups | `feat/groups-persistence` | todo |
-| UI (tab bar on FakeWindowEngine) | agent: ui | `feat/tab-bar-ui` | todo |
-| QA (test plan, FixtureApp, compat matrix) | agent: qa | `feat/qa-fixture` | todo |
-| Release engineering (CI, DMG, versioning, releases) | agent: release | `ci/release-pipeline` | todo |
-| Website (separate repo `TandemTabs-site`) | agent: website | `main` of site repo | todo |
+| Window Platform spike (E1–E12 tooling + research doc) | agent: window-platform | `feat/window-spike` | in progress |
+| Groups & Persistence (model ops, resolver, JSON store) | agent: groups | `feat/groups-persistence` | in progress |
+| UI (tab bar on FakeWindowEngine) | agent: ui | `feat/tab-bar-ui` | in progress |
+| QA (test plan, FixtureApp, compat matrix) | agent: qa | `feat/qa-fixture` | in progress |
+| Release engineering (CI, DMG, versioning, releases) | agent: release | `ci/release-pipeline` | in progress |
+| Website (separate repo `TandemTabs-site`) | agent: website | `main` of site repo | in progress |
 
 ## Reports
 ### 2026-11-30, lead: M0
