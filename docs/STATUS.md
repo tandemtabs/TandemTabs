@@ -5,7 +5,8 @@ The auto-resume job reads this file to decide what to do next.
 
 ## Now
 - M0 workspace setup: **done** (lead)
-- M1 tracks: all merged (PRs #1–#6). **M1 gate waits on owner checks** (see the 2026-11-30 spike round-2 entry)
+- M1 feasibility gate: **PASSED** 2026-11-30 (owner reviewed; E4 100/100 from the agent app; E5 visually clean)
+- M2 window engine + coordinator: in progress
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -71,3 +72,9 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
 ### 2026-11-30, lead: E4 confirmed from the real agent app
 SpikeAgent.app (owner granted Accessibility; now signed with Apple Development so the grant survives rebuilds):
 AX switching 100/100, key window 100/100, p95 18.5 ms (`both`: also 100/100). Remaining for the M1 gate: the owner's visual flicker check (E5).
+
+### 2026-11-30, lead: M1 gate PASSED
+Owner visual check of E5 (20 switches at 700 ms, TextEdit/Terminal stacked) looked clean. Automated run: focus 20/20 p95 22.6 ms,
+z-order 20/20, no windows in between, original frame restored. ADR-0004 accepted (occlusion default + frame negotiation).
+Not yet covered (owner manual, deferred to M5): E12 fullscreen, Spaces, Stage Manager, multi-display.
+Next: M2 (real AXWindowEngine) and GroupCoordinator wiring, in parallel.
