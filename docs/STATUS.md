@@ -78,3 +78,13 @@ Owner visual check of E5 (20 switches at 700 ms, TextEdit/Terminal stacked) look
 z-order 20/20, no windows in between, original frame restored. ADR-0004 accepted (occlusion default + frame negotiation).
 Not yet covered (owner manual, deferred to M5): E12 fullscreen, Spaces, Stage Manager, multi-display.
 Next: M2 (real AXWindowEngine) and GroupCoordinator wiring, in parallel.
+
+### 2026-12-01, lead: merged PR #8 (GroupCoordinator, tab bars, hotkeys, app wiring)
+Verified locally merged with main: 231 tests pass, the app builds, TandemCore unchanged. Both M2 agents hit the usage limit at about midnight and were resumed at 3:45.
+Lead decisions on open questions:
+1. Frontmost window: the engine must emit `.focused(current)` right after the initial discovery (sent to the engine agent). No protocol change.
+2. Hidden native tabs: keep detection in `reconcile()` for now. A live `WindowChangeKind` is deferred to an ADR after real-app testing.
+3. Closed vs quit: the engine emits `.appTerminated` and does NOT emit per-window `.disappeared` for a terminating app (sent to the engine agent). Keep the 750 ms grace period as a fallback.
+4. Menu "Ungroup All" dissolves every group; the bar's version dissolves one group. Confirmed.
+5. Creating a group keeps the window's outer frame, and the top 34 pt becomes the tab bar. Confirmed (no window jumps; nothing goes off-screen).
+Skipped (later): the ⌃⌥A window picker, notice pop-ups, playground on the coordinator.
