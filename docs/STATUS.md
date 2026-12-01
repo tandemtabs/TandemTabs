@@ -130,3 +130,11 @@ Skipped (later): the ⌃⌥A window picker, notice pop-ups, playground on the co
 - Flicker on tab switch: the bar hid during the cross-app focus gap and re-appeared behind the raised window. Fixed
   (the bar stays shown and floating during a switch, then returns to the normal level); the owner re-tested: LGTM.
 - Known gaps: the "+" button has no window picker (it adds the already-active window), fullscreen is unsupported (MVP scope).
+
+### 2026-12-01, lead: merged PR #9 ("+" window picker)
+Verified merged with main: 280 tests, 3/3 runs pass; app builds; TandemCore unchanged.
+- "+" opens a native menu of ungrouped standard windows by app (icons, truncated titles, minimized hint); the menu-bar
+  "Add Window to Group" submenu shows the same list (lead removed the ellipsis per the HIG). ⌃⌥A unchanged.
+- Open: keyboard tracking when the menu pops from the non-activating panel needs the owner's check; windows on other Spaces
+  are not listed (L-entry later).
+Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window; try arrows/Return/Esc; menu-bar icon → Add Window to Group.

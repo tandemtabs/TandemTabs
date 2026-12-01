@@ -99,10 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// "Add Window to Group…": the "+" picker for the most recent group (the ⌃⌥A target), as a
+    /// "Add Window to Group": the "+" picker for the most recent group (the ⌃⌥A target), as a
     /// submenu. ⌃⌥A itself still adds the front window.
     private func addWindowItem() -> NSMenuItem {
-        let item = NSMenuItem(title: "Add Window to Group…", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "Add Window to Group", action: nil, keyEquivalent: "")
         guard let groupID = app.coordinator.recentGroupID else {
             item.isEnabled = false
             item.toolTip = "Make a group first (⌃⌥T)."
