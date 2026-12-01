@@ -25,6 +25,9 @@ public struct TabBarIntents {
     public var addTab: @MainActor () -> Void = {}
     /// Keyboard navigation ended (Escape). The coordinator should return focus to the active window.
     public var endKeyboardNavigation: @MainActor () -> Void = {}
+    /// The bar background is being dragged: move the whole group. The translation is in points
+    /// (top-left convention, +y = down) from where the drag started; `ended` is true on release.
+    public var moveGroup: @MainActor (_ translation: CGSize, _ ended: Bool) -> Void = { _, _ in }
 
     public init() {}
 }
@@ -196,6 +199,11 @@ public final class TabBarViewModel {
 
     public func addTab() {
         intents.addTab()
+    }
+
+    /// Dragging the bar background moves the group (the coordinator owns the move).
+    public func moveGroup(by translation: CGSize, ended: Bool) {
+        intents.moveGroup(translation, ended)
     }
 
     /// Removes the tab from local state and picks a neighbor if it was active.
