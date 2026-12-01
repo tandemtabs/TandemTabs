@@ -28,30 +28,40 @@ enum StatusIcon {
         }
     }
 
-    /// Thin strokes, matching the weight of SF Symbols in the menu bar.
+    /// The app icon as a template (owner's pick, "Solid"): filled window with cut-out content
+    /// lines, the selected tab joined on top, side tabs at 45 %. 22 × 17 pt, the size of the
+    /// system's own menu bar icons.
     private static func tabs() -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
-            NSColor.black.set()
-            let line: CGFloat = 1.1
-            let window = NSBezierPath(roundedRect: NSRect(x: 2, y: 2, width: 14, height: 8), xRadius: 2, yRadius: 2)
-            window.lineWidth = line
-            window.stroke()
-            // Tabs: side tabs as thin outlines, the selected middle tab as a small solid cap.
-            let tabW: CGFloat = 4, gap: CGFloat = 1
-            for i in 0..<3 {
-                let x = 2 + CGFloat(i) * (tabW + gap)
-                if i == 1 {
-                    NSBezierPath(roundedRect: NSRect(x: x, y: 9.5, width: tabW, height: 4.5), xRadius: 1, yRadius: 1).fill()
-                } else {
-                    let tab = NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: 10.5, width: tabW - 1, height: 2.7), xRadius: 0.9, yRadius: 0.9)
-                    tab.lineWidth = line
-                    tab.stroke()
-                }
-            }
+        let image = NSImage(size: NSSize(width: 22, height: 17), flipped: false) { _ in
+            let window = NSRect(x: 1.5, y: 1, width: 19, height: 10.5)
+            let tabW: CGFloat = 5.7, gap: CGFloat = 0.95
+            NSColor.black.withAlphaComponent(0.45).setFill()
+            tabPath(NSRect(x: window.minX, y: window.maxY + 0.9, width: tabW, height: 3.6), radius: 1.4).fill()
+            tabPath(NSRect(x: window.minX + 2 * (tabW + gap), y: window.maxY + 0.9, width: tabW, height: 3.6), radius: 1.4).fill()
+            NSColor.black.setFill()
+            tabPath(NSRect(x: window.minX + tabW + gap, y: window.maxY - 1, width: tabW, height: 6.4), radius: 1.6).fill()
+            NSBezierPath(roundedRect: window, xRadius: 2.6, yRadius: 2.6).fill()
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(roundedRect: NSRect(x: 4.2, y: 7, width: 9, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
+            NSBezierPath(roundedRect: NSRect(x: 4.2, y: 4, width: 12.5, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
             return true
         }
         image.isTemplate = true
         image.accessibilityDescription = "TandemTabs"
         return image
+    }
+
+    /// A tab: rounded top corners, flat bottom.
+    private static func tabPath(_ r: NSRect, radius: CGFloat) -> NSBezierPath {
+        let p = NSBezierPath()
+        p.move(to: NSPoint(x: r.minX, y: r.minY))
+        p.line(to: NSPoint(x: r.minX, y: r.maxY - radius))
+        p.appendArc(withCenter: NSPoint(x: r.minX + radius, y: r.maxY - radius), radius: radius, startAngle: 180, endAngle: 90, clockwise: true)
+        p.line(to: NSPoint(x: r.maxX - radius, y: r.maxY))
+        p.appendArc(withCenter: NSPoint(x: r.maxX - radius, y: r.maxY - radius), radius: radius, startAngle: 90, endAngle: 0, clockwise: true)
+        p.line(to: NSPoint(x: r.maxX, y: r.minY))
+        p.close()
+        return p
     }
 }
