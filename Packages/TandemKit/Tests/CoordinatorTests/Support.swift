@@ -112,13 +112,15 @@ final class Harness {
     func makeCoordinator(closeGrace: Duration) -> GroupCoordinator {
         let sleeps = sleeps
         let environment = CoordinatorEnvironment(
-            makeTabBar: { [unowned self] group in
+            // `weak`, not `unowned`: coordinator tasks (grace timers, retries) can outlive the harness
+            // at the end of a test, and an unowned read then crashes the whole test process.
+            makeTabBar: { [weak self] group in
                 let bar = FakeTabBar(group: group)
-                self.bars.append(bar)
+                self?.bars.append(bar)
                 return bar
             },
             ordering: ordering,
-            screenFrame: { [unowned self] _ in self.screen },
+            screenFrame: { [weak self] _ in self?.screen },
             sleep: { duration in
                 await sleeps.record(duration)
                 try await Task.sleep(for: duration / 50)
