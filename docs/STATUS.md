@@ -194,7 +194,7 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - Coordinator sleeps on the suspending clock: time asleep does not count toward the 5-minute background timer, so tabs don't all minimize on wake.
   - New integration test `BudgetTests`: 10 groups × 5 tabs from 50 FixtureApp windows through the real engine, coordinator and AppKit bars; checks §11 memory, idle CPU, switch p95.
 - Tests: unit 312/312 ×3 (ScreenChangeTests). BudgetTests skipped: screen locked at run time.
-- Open: run BudgetTests when unlocked; owner manual ENV cases (displays, Spaces, sleep/wake, Stage Manager).
+- Open: owner manual ENV cases (displays, Spaces, sleep/wake, Stage Manager).
 
 ## 2026-12-01: feat: app icon and tab bar customization (owner request)
 - App icon: option B (white tab strip + window on orange), chosen by the owner from three renders. `assets/brand/render-icon.swift` generates `App/Assets.xcassets/AppIcon.appiconset` (`swift assets/brand/render-icon.swift App/Assets.xcassets/AppIcon.appiconset appiconset`); master at `assets/brand/app-icon.png`.
@@ -207,3 +207,8 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Saved in UserDefaults (`TTTabBar*`). No TandemCore change.
 - Tests: unit 317/317 ×3 (TabBarAppearanceTests, biggerBarRefitsAFilledGroupBelowIt).
 - Open: owner hands-on check of the Settings window and icon (screen was locked; app not restarted).
+
+## 2026-12-01: M5 performance budget (§11) measured: PASS
+- BudgetTests (10 groups × 5 tabs, 50 real FixtureApp windows, real engine + coordinator + AppKit bars):
+  footprint 31.0 MB (budget < 80), idle CPU 0.12 % (< 0.5), tab switch p50 24 ms / p95 46 ms (< 100), building all 10 groups 1.7 s, 0 warnings.
+- Live app after relaunch with the new build: 16 MB footprint.
