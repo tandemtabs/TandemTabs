@@ -59,8 +59,11 @@ public enum FrameMath {
         case (false, true): return [.size(target.size)]
         case (true, false): return crossesDisplays ? [.size(target.size), .position(target.origin), .size(target.size)]
                                                    : [.position(target.origin)]
-        case (true, true): return crossesDisplays ? [.size(target.size), .position(target.origin), .size(target.size)]
-                                                  : [.position(target.origin), .size(target.size)]
+        // Move + resize: always size → position → size. Moving first can leave a large window hanging
+        // off the screen edge (e.g. a full-height window moved down to make room for the tab bar),
+        // and apps such as Chrome and TextEdit then ignore the following shrink (owner test,
+        // 2026-12-01). The extra write costs ~2 ms.
+        case (true, true): return [.size(target.size), .position(target.origin), .size(target.size)]
         }
     }
 

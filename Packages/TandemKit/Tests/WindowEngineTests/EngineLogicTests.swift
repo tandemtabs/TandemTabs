@@ -112,10 +112,16 @@ final class Suppressor {
         #expect(FrameMath.plan(current: requested, target: bigger, crossesDisplays: false) == [.size(bigger.size)])
     }
 
-    @Test func planOrdersSameDisplayAsPositionThenSize() {
+    /// Move + resize is always size → position → size, so a large window never hangs off-screen
+    /// between the writes (apps then ignore the shrink).
+    @Test func planMoveAndResizeIsSizePositionSize() {
         let target = CGRect(x: 50, y: 60, width: 1000, height: 700)
         #expect(FrameMath.plan(current: requested, target: target, crossesDisplays: false)
-            == [.position(target.origin), .size(target.size)])
+            == [.size(target.size), .position(target.origin), .size(target.size)])
+        // The bar-room case: a full-height window moved down and shrunk.
+        let full = CGRect(x: 0, y: 25, width: 1440, height: 798)
+        let content = CGRect(x: 0, y: 59, width: 1440, height: 764)
+        #expect(FrameMath.plan(current: full, target: content, crossesDisplays: false).first == .size(content.size))
     }
 
     @Test func planUsesSizePositionSizeAcrossDisplaysOrWhenUnknown() {
