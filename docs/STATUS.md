@@ -150,3 +150,10 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Tests: unit 286/286 ×3 (new FillScreenTests: fill/restore, hotkey, bar drag ends the filled state, no-group notice).
 - Owner test 1: "no effect". The group already filled the screen, so the toggle did nothing. Fixed: an already-full group shrinks to 80 % centered (test alreadyFilledGroupShrinksThenFillsAgain). Unit 287/287 ×3.
 - Open: owner re-test; re-fill on screen changes (M5).
+- Owner accepted Fill Screen in place of native fullscreen ("filling only is available, nwp").
+
+## 2026-12-01: M3: keyboard navigation reachable (⌃⌥B)
+- Gap found: the bar's keyboard navigation (TabBarController.beginKeyboardNavigation) was only reachable from the debug playground.
+- Done: ⌃⌥B "Focus Tab Bar" hotkey → coordinator.focusTabBar() → bar becomes key (non-activating). Keys: ←/→ move, ⌥←/→ reorder, Return select, Delete remove, + picker, Esc back to the app.
+- Tests: unit 289/289 ×3 (KeyboardNavigationTests).
+- Open: owner hands-on test; a VoiceOver pass on the real bar.

@@ -18,6 +18,7 @@ final class FakeTabBar: TabBarHosting {
     private(set) var lastGroup: WindowGroup
     private(set) var lastStatuses: [GroupTab.ID: TabStatus] = [:]
     private(set) var shownFrames: [CGRect] = []
+    private(set) var keyboardNavigationRequests = 0
 
     init(group: WindowGroup) {
         groupID = group.id
@@ -35,6 +36,7 @@ final class FakeTabBar: TabBarHosting {
     }
 
     func hide() { isShown = false }
+    func beginKeyboardNavigation() { keyboardNavigationRequests += 1 }
     func close() { isShown = false; isClosed = true }
 }
 

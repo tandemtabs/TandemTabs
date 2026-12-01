@@ -231,6 +231,20 @@ extension GroupCoordinator {
         refreshBars()
     }
 
+    // MARK: Keyboard navigation (M3)
+
+    /// ⌃⌥B: moves keyboard focus to the bar of the focused window's group. The bar must be shown
+    /// (a member is focused); otherwise a notice explains what to do.
+    public func focusTabBar() {
+        guard let groupID = currentGroupID, let group = workspace.group(withID: groupID),
+              shouldShowBar(for: group), let bar = bars[groupID]
+        else {
+            post(.info, "Focus a window in a group to use its tab bar from the keyboard.")
+            return
+        }
+        bar.beginKeyboardNavigation()
+    }
+
     // MARK: Tab bars
 
     /// Creates, updates, shows/hides and closes bars to match the workspace.

@@ -15,6 +15,8 @@ public enum HotkeyAction: Hashable, Sendable {
     case selectTab(number: Int)
     /// ⌃⌥F: Fill Screen / restore the current group (ADR-0010).
     case toggleFillScreen
+    /// ⌃⌥B: keyboard focus to the current group's tab bar (arrows, Return, Delete, Esc).
+    case focusTabBar
 }
 
 /// A key combination bound to an action. `keyCode` is a virtual key code (`kVK_*`), `modifiers`
@@ -35,7 +37,7 @@ public struct HotkeyBinding: Hashable, Sendable {
 
     public static let controlOption = UInt32(controlKey | optionKey)
 
-    /// The MVP hotkeys: ⌃⌥T, ⌃⌥A, ⌃⌥←/→, ⌃⌥F, ⌃⌥1…9.
+    /// The MVP hotkeys: ⌃⌥T, ⌃⌥A, ⌃⌥←/→, ⌃⌥F, ⌃⌥B, ⌃⌥1…9.
     public static let defaults: [HotkeyBinding] = {
         var bindings = [
             HotkeyBinding(action: .newGroupFromFrontWindow, keyCode: UInt32(kVK_ANSI_T), modifiers: controlOption, displayName: "⌃⌥T"),
@@ -43,6 +45,7 @@ public struct HotkeyBinding: Hashable, Sendable {
             HotkeyBinding(action: .previousTab, keyCode: UInt32(kVK_LeftArrow), modifiers: controlOption, displayName: "⌃⌥←"),
             HotkeyBinding(action: .nextTab, keyCode: UInt32(kVK_RightArrow), modifiers: controlOption, displayName: "⌃⌥→"),
             HotkeyBinding(action: .toggleFillScreen, keyCode: UInt32(kVK_ANSI_F), modifiers: controlOption, displayName: "⌃⌥F"),
+            HotkeyBinding(action: .focusTabBar, keyCode: UInt32(kVK_ANSI_B), modifiers: controlOption, displayName: "⌃⌥B"),
         ]
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
         for (index, key) in digits.enumerated() {

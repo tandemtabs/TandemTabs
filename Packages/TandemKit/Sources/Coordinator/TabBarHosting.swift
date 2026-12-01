@@ -22,11 +22,14 @@ public protocol TabBarHosting: AnyObject {
     func setFloating(_ floating: Bool)
     /// Whether the group currently fills the screen (ADR-0010), for the bar's menu.
     func setFilled(_ filled: Bool)
+    /// Gives the bar keyboard focus (M3 keyboard navigation). Escape hands focus back.
+    func beginKeyboardNavigation()
 }
 
 public extension TabBarHosting {
     func setFloating(_ floating: Bool) {}
     func setFilled(_ filled: Bool) {}
+    func beginKeyboardNavigation() {}
 }
 
 /// Orders a group's bar directly above a foreign window (ADR-0005). Separate from
@@ -93,6 +96,10 @@ public final class AppKitTabBarHost: TabBarHosting {
 
     /// The bar already floats whenever it is shown; nothing extra to do during switches.
     public func setFloating(_ floating: Bool) {}
+
+    public func beginKeyboardNavigation() {
+        controller.beginKeyboardNavigation()
+    }
 
     public func setFilled(_ filled: Bool) {
         if controller.viewModel.isFilled != filled { controller.viewModel.isFilled = filled }

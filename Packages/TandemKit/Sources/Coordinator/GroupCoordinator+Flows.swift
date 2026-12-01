@@ -372,6 +372,7 @@ extension GroupCoordinator {
         case .nextTab: await selectAdjacentTab(offset: 1)
         case let .selectTab(number): await selectTab(number: number)
         case .toggleFillScreen: await toggleFillScreen()
+        case .focusTabBar: focusTabBar()
         }
     }
 
