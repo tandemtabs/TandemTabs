@@ -8,12 +8,18 @@ public struct SettingsView: View {
     /// Auto-minimize delay in minutes; nil = off (ADR-0012). Owned by the app.
     @Binding var autoMinimizeMinutes: Int?
     let autoMinimizeChoices: [Int]
+    /// True = the original "stack" menu bar icon; false = the tabs glyph. Owned by the app.
+    @Binding var classicMenuBarIcon: Bool
     @State private var preview = SettingsView.makePreviewModel()
 
-    public init(appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int]) {
+    public init(
+        appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int],
+        classicMenuBarIcon: Binding<Bool> = .constant(false)
+    ) {
         self.appearance = appearance
         _autoMinimizeMinutes = autoMinimizeMinutes
         self.autoMinimizeChoices = autoMinimizeChoices
+        _classicMenuBarIcon = classicMenuBarIcon
     }
 
     public var body: some View {
@@ -59,6 +65,14 @@ public struct SettingsView: View {
                 }
 
                 Toggle("Tint the bar with the accent color", isOn: $appearance.tinted)
+            }
+
+            Section("Menu Bar") {
+                Picker("Menu bar icon", selection: $classicMenuBarIcon) {
+                    Label("Tabs", systemImage: "menubar.rectangle").labelStyle(.titleOnly).tag(false)
+                    Label("Classic", systemImage: "rectangle.stack").labelStyle(.titleOnly).tag(true)
+                }
+                .pickerStyle(.segmented)
             }
 
             Section {

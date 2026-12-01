@@ -47,9 +47,16 @@ final class AppCoordinator {
                 get: { Self.backgroundMinimizeMinutes },
                 set: { self?.setBackgroundMinimizeMinutes($0) }
             ),
-            autoMinimizeChoices: Self.backgroundMinimizeChoices
+            autoMinimizeChoices: Self.backgroundMinimizeChoices,
+            classicMenuBarIcon: Binding(
+                get: { StatusIcon.style == .classic },
+                set: { StatusIcon.style = $0 ? .classic : .tabs; self?.onMenuBarIconChanged() }
+            )
         )
     }
+
+    /// The status item re-reads `StatusIcon.style` (set by AppDelegate).
+    var onMenuBarIconChanged: @MainActor () -> Void = {}
 
     func showSettings() { settings.show() }
 

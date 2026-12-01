@@ -1,33 +1,53 @@
 import AppKit
 
-/// The menu bar glyph: the app icon's tab strip over a window, drawn as a template image so
-/// macOS tints it for light, dark and highlighted menu bars.
+/// The menu bar glyph (Settings → Menu bar icon). Template images, so macOS tints them for light,
+/// dark and highlighted menu bars.
 enum StatusIcon {
-    static func make() -> NSImage {
+    enum Style: String, CaseIterable {
+        /// A light outline of the app icon: tab strip over a window.
+        case tabs
+        /// The original SF Symbol.
+        case classic
+    }
+
+    static let styleKey = "TTMenuBarIconStyle"
+
+    static var style: Style {
+        get { UserDefaults.standard.string(forKey: styleKey).flatMap(Style.init(rawValue:)) ?? .tabs }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: styleKey) }
+    }
+
+    static func make(_ style: Style = style) -> NSImage {
+        switch style {
+        case .classic:
+            let image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "TandemTabs") ?? NSImage()
+            image.isTemplate = true
+            return image
+        case .tabs:
+            return tabs()
+        }
+    }
+
+    /// Thin strokes, matching the weight of SF Symbols in the menu bar.
+    private static func tabs() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
             NSColor.black.set()
-            // Window body (outlined), 16 × 9 pt.
-            let window = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 1.5, width: 15, height: 8.5), xRadius: 2.2, yRadius: 2.2)
-            window.lineWidth = 1.5
+            let line: CGFloat = 1.1
+            let window = NSBezierPath(roundedRect: NSRect(x: 2, y: 2, width: 14, height: 8), xRadius: 2, yRadius: 2)
+            window.lineWidth = line
             window.stroke()
-            // Three tabs: the middle one selected (filled, joined to the window), the others lighter.
-            let tabW: CGFloat = 4.4, gap: CGFloat = 0.9, top: CGFloat = 14.5
+            // Tabs: side tabs as thin outlines, the selected middle tab as a small solid cap.
+            let tabW: CGFloat = 4, gap: CGFloat = 1
             for i in 0..<3 {
-                let x = 1.5 + CGFloat(i) * (tabW + gap)
-                let selected = i == 1
-                let rect = NSRect(x: x, y: selected ? 9.5 : 11, width: tabW, height: top - (selected ? 9.5 : 11))
-                let tab = NSBezierPath(roundedRect: rect, xRadius: 1.2, yRadius: 1.2)
-                if selected {
-                    tab.fill()
+                let x = 2 + CGFloat(i) * (tabW + gap)
+                if i == 1 {
+                    NSBezierPath(roundedRect: NSRect(x: x, y: 9.5, width: tabW, height: 4.5), xRadius: 1, yRadius: 1).fill()
                 } else {
-                    NSColor.black.withAlphaComponent(0.45).setFill()
-                    tab.fill()
-                    NSColor.black.setFill()
+                    let tab = NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: 10.5, width: tabW - 1, height: 2.7), xRadius: 0.9, yRadius: 0.9)
+                    tab.lineWidth = line
+                    tab.stroke()
                 }
             }
-            // Two content lines.
-            NSBezierPath(roundedRect: NSRect(x: 4, y: 6, width: 8, height: 1.4), xRadius: 0.7, yRadius: 0.7).fill()
-            NSBezierPath(roundedRect: NSRect(x: 4, y: 3.5, width: 10, height: 1.4), xRadius: 0.7, yRadius: 0.7).fill()
             return true
         }
         image.isTemplate = true

@@ -213,3 +213,4 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   footprint 31.0 MB (budget < 80), idle CPU 0.12 % (< 0.5), tab switch p50 24 ms / p95 46 ms (< 100), building all 10 groups 1.7 s, 0 warnings.
 - Live app after relaunch with the new build: 16 MB footprint.
 - Owner test: Settings window opened off-center; icon "not showing". Fixed: the window is sized to its SwiftUI content before centering (on the screen with the pointer). The menu bar now uses a template glyph of the app icon (`App/StatusIcon.swift`) instead of the SF Symbol. The Debug app was re-registered with LaunchServices (`lsregister -f`) so Finder/Spotlight drop the cached generic icon. Unit 317/317 ×3.
+- Owner: menu bar glyph too bold. Done: a thin-stroke tabs glyph matching SF Symbol weight, plus Settings → Menu Bar → "Menu bar icon: Tabs / Classic" (classic = the original `rectangle.stack`; UserDefaults `TTMenuBarIconStyle`). Unit 317/317 ×3.

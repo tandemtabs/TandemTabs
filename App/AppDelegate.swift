@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         item.menu = menu
         statusItem = item
+        app.onMenuBarIconChanged = { [weak self] in self?.statusItem?.button?.image = StatusIcon.make() }
 
         app.onNoticesChanged = { [weak self] in self?.updateStatusTooltip() }
         app.start()
