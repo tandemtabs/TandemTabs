@@ -189,8 +189,12 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
             state.group.name = name
             state.log("rename group → \(name ?? "(none)")")
         }
-        model.intents.addTab = { [weak self] in
-            self?.state.log("+ pressed: opening a fake window")
+        model.intents.windowPickerItems = { [weak self] in
+            self?.state.log("+ pressed: showing the window picker")
+            return Self.fakePickerItems
+        }
+        model.intents.addWindow = { [weak self] window in
+            self?.state.log("picked \(window): opening a fake window")
             Task { await self?.openFakeWindow() }
         }
         model.intents.endKeyboardNavigation = { [weak self] in
@@ -243,6 +247,19 @@ final class UIPlaygroundController: NSObject, NSWindowDelegate {
             }
         }
     }
+
+    /// What the "+" picker shows in the playground (any choice opens the next fake window).
+    private static let fakePickerItems: [WindowPickerItem] = [
+        WindowPickerItem(windowID: WindowIdentifier(pid: FakeWindowEngine.MockPID.terminal, token: 900), appName: "Terminal",
+                         bundleIdentifier: "com.apple.Terminal", title: "swift test — 80×24"),
+        WindowPickerItem(windowID: WindowIdentifier(pid: FakeWindowEngine.MockPID.terminal, token: 901), appName: "Terminal",
+                         bundleIdentifier: "com.apple.Terminal", title: "ssh build-host", isMinimized: true),
+        WindowPickerItem(windowID: WindowIdentifier(pid: FakeWindowEngine.MockPID.chrome, token: 902), appName: "Google Chrome",
+                         bundleIdentifier: "com.google.Chrome",
+                         title: "A very long page title that the picker truncates in the middle so both ends stay readable – Google Chrome"),
+        WindowPickerItem(windowID: WindowIdentifier(pid: FakeWindowEngine.MockPID.finder, token: 903), appName: "Finder",
+                         bundleIdentifier: "com.apple.finder", title: ""),
+    ]
 
     private func openFakeWindow() async {
         let apps: [(pid_t, String, String, String)] = [

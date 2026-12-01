@@ -21,8 +21,11 @@ public struct TabBarIntents {
     public var ungroupAll: @MainActor () -> Void = {}
     /// The new group name, or nil to clear it.
     public var rename: @MainActor (String?) -> Void = { _ in }
-    /// The "+" button: add a window to this group.
-    public var addTab: @MainActor () -> Void = {}
+    /// The "+" picker's candidates: windows that can join this group, in display order.
+    /// Asked each time the picker opens.
+    public var windowPickerItems: @MainActor () -> [WindowPickerItem] = { [] }
+    /// The user picked a window in the "+" picker: add it to this group and select it.
+    public var addWindow: @MainActor (WindowIdentifier) -> Void = { _ in }
     /// Keyboard navigation ended (Escape). The coordinator should return focus to the active window.
     public var endKeyboardNavigation: @MainActor () -> Void = {}
     /// The bar background is being dragged: move the whole group. The translation is in points
@@ -75,6 +78,12 @@ public final class TabBarViewModel {
     @ObservationIgnored public var intents = TabBarIntents()
     /// Asks the user to confirm closing a real window. The controller installs an alert.
     @ObservationIgnored public var confirmCloseWindow: @MainActor (TabItem) async -> Bool = { _ in false }
+    /// Shows the window picker for the given items (the controller installs a native menu
+    /// anchored to the "+" button). Picking an item must call `addWindow(_:)`.
+    @ObservationIgnored public var presentWindowPicker: @MainActor ([WindowPickerItem]) -> Void = { _ in }
+    /// Frame of the "+" button in the strip's coordinates (top-left origin), set by the view so
+    /// the picker can anchor to it.
+    @ObservationIgnored public var addButtonFrame: CGRect?
     /// Asks the user for a group name. Returns nil when cancelled, "" to clear the name.
     @ObservationIgnored public var promptForGroupName: @MainActor (String?) async -> String? = { _ in nil }
 
@@ -197,8 +206,19 @@ public final class TabBarViewModel {
         intents.ungroupAll()
     }
 
+    /// The "+" button (or "+" key): opens the window picker with fresh candidates.
     public func addTab() {
-        intents.addTab()
+        presentWindowPicker(windowPickerItems())
+    }
+
+    /// The candidates the picker would show right now.
+    public func windowPickerItems() -> [WindowPickerItem] {
+        intents.windowPickerItems()
+    }
+
+    /// A window was picked: ask the coordinator to add it to this group.
+    public func addWindow(_ item: WindowPickerItem) {
+        intents.addWindow(item.windowID)
     }
 
     /// Dragging the bar background moves the group (the coordinator owns the move).

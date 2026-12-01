@@ -234,7 +234,8 @@ extension GroupCoordinator {
         intents.closeWindow = { [weak self] id in Task { await self?.closeWindow(of: id) } }
         intents.ungroupAll = { [weak self] in Task { await self?.ungroup(groupID) } }
         intents.rename = { [weak self] name in self?.renameGroup(groupID, to: name) }
-        intents.addTab = { [weak self] in Task { await self?.addFrontWindow(to: groupID) } }
+        intents.windowPickerItems = { [weak self] in self?.windowPickerItems() ?? [] }
+        intents.addWindow = { [weak self] window in Task { await self?.addWindowFromPicker(window, to: groupID) } }
         intents.endKeyboardNavigation = { [weak self] in
             guard let self, let active = self.workspace.group(withID: groupID)?.activeTabID else { return }
             Task { await self.selectTab(active) }
@@ -294,6 +295,7 @@ extension GroupCoordinator {
     /// `NSWorkspace.didActivateApplicationNotification`: re-order the bar of the group whose
     /// active member belongs to that app.
     public func noteApplicationActivated(pid: pid_t) {
+        noteRecentlyUsed(pid)
         for group in workspace.groups {
             if let active = group.activeTabID.flatMap(boundWindow(of:)), active.pid == pid {
                 scheduleBarOrdering(for: group.id)

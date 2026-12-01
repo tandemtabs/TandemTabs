@@ -24,6 +24,8 @@ public struct CoordinatorEnvironment {
     /// Debounce for saving `state.json` (§5.3).
     public var saveDelay: Duration
     public var barHeight: CGFloat
+    /// TandemTabs' own process: its windows are never offered in the window picker.
+    public var ownProcessID: pid_t
 
     public static let defaultOrderingSchedule: [Duration] = [.zero, .milliseconds(50), .milliseconds(150), .milliseconds(300)]
 
@@ -36,7 +38,8 @@ public struct CoordinatorEnvironment {
         orderingSchedule: [Duration] = CoordinatorEnvironment.defaultOrderingSchedule,
         closeGracePeriod: Duration = .milliseconds(750),
         saveDelay: Duration = .milliseconds(500),
-        barHeight: CGFloat = TabBarGeometry.barHeight
+        barHeight: CGFloat = TabBarGeometry.barHeight,
+        ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier
     ) {
         self.makeTabBar = makeTabBar
         self.ordering = ordering
@@ -46,6 +49,7 @@ public struct CoordinatorEnvironment {
         self.closeGracePeriod = closeGracePeriod
         self.saveDelay = saveDelay
         self.barHeight = barHeight
+        self.ownProcessID = ownProcessID
     }
 }
 
@@ -64,7 +68,9 @@ public final class GroupCoordinator {
     public internal(set) var bindings: [GroupTab.ID: BindingState] = [:]
     /// The live windows the coordinator knows about (from discovery and events).
     public internal(set) var windows: [WindowIdentifier: WindowDescriptor] = [:]
-    public internal(set) var focusedWindow: WindowIdentifier?
+    public internal(set) var focusedWindow: WindowIdentifier? {
+        didSet { if let focusedWindow, focusedWindow != oldValue { noteRecentlyUsed(focusedWindow.pid) } }
+    }
     /// Target of ⌃⌥A and fallback of the tab hotkeys.
     public internal(set) var mostRecentGroupID: WindowGroup.ID?
     public internal(set) var unresponsivePIDs: Set<pid_t> = []
@@ -112,6 +118,8 @@ public final class GroupCoordinator {
     var pendingGroupFrames: [WindowGroup.ID: CGRect] = [:]
     var frameSyncTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
     var barDragOrigins: [WindowGroup.ID: CGRect] = [:]
+    /// PIDs of recently focused or activated apps, most recent first (window picker order).
+    var recentPIDs: [pid_t] = []
 
     public init(
         engine: any WindowManaging,

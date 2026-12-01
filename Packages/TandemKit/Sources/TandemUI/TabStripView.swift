@@ -19,6 +19,8 @@ struct TabStripView: View {
     static let detachDistance: CGFloat = TabBarGeometry.barHeight * 1.4
     private static let plusButtonWidth: CGFloat = 28
     private static let horizontalPadding: CGFloat = 6
+    /// Coordinate space of the whole strip (the hosting view), used to anchor the window picker.
+    private static let stripSpace = "TabStrip"
 
     private var animation: Animation? {
         reduceMotion ? nil : .easeOut(duration: 0.12)
@@ -40,6 +42,7 @@ struct TabStripView: View {
             .gesture(groupDragGesture)
         }
         .frame(minHeight: TabBarGeometry.barHeight, maxHeight: TabBarGeometry.barHeight)
+        .coordinateSpace(.named(Self.stripSpace))
         .background(barBackground)
         .contentShape(Rectangle())
         .contextMenu { groupMenuItems }
@@ -142,8 +145,12 @@ struct TabStripView: View {
         }
         .buttonStyle(HoverButtonStyle())
         .foregroundStyle(.secondary)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stripSpace)) } action: { frame in
+            model.addButtonFrame = frame
+        }
         .help("Add a window to this group")
         .accessibilityLabel("Add Window to Group")
+        .accessibilityHint("Shows the windows you can add")
     }
 
     @ViewBuilder
