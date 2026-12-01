@@ -98,6 +98,7 @@ extension GroupCoordinator {
         }
         mostRecentGroupID = group.id
         if group.activeTabID != tabID {
+            beginSwitch(group.id)
             let previous = group.activeTabID.flatMap(boundWindow(of:))
             try? workspace.selectTab(tabID)
             if let content = group.contentFrame, let frame = windows[id]?.frame,

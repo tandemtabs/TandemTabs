@@ -210,6 +210,13 @@ extension GroupCoordinator {
     /// ADR-0005: shown only while a member of the group is the focused window, and never over a
     /// fullscreen active member.
     func shouldShowBar(for group: WindowGroup) -> Bool {
+        if switchingGroups.contains(group.id) {
+            // Mid-switch: keep the bar up unless the window being shown is full screen.
+            let target = (focusedWindow.flatMap { tabID(boundTo: $0) }.flatMap { id in
+                group.tabs.contains { $0.id == id } ? focusedWindow : nil
+            }) ?? group.activeTabID.flatMap(boundWindow(of:))
+            return target.map { windows[$0]?.isFullscreen != true } ?? true
+        }
         guard let focused = focusedWindow, let tabID = tabID(boundTo: focused),
               group.tabs.contains(where: { $0.id == tabID })
         else { return false }
@@ -254,7 +261,27 @@ extension GroupCoordinator {
                 guard !Task.isCancelled, let self else { return }
                 self.orderBarNow(groupID)
             }
+            guard !Task.isCancelled, let self else { return }
+            self.endSwitch(groupID)
         }
+    }
+
+    /// Starts a tab switch: the bar floats (stays above the incoming window while it is raised)
+    /// and is not hidden by transient focus changes until `endSwitch`.
+    func beginSwitch(_ groupID: WindowGroup.ID) {
+        switchingGroups.insert(groupID)
+        bars[groupID]?.setFloating(true)
+    }
+
+    func endSwitch(_ groupID: WindowGroup.ID) {
+        guard switchingGroups.remove(groupID) != nil else { return }
+        if let bar = bars[groupID] {
+            bar.setFloating(false)
+            if let active = workspace.group(withID: groupID)?.activeTabID.flatMap(boundWindow(of:)), bar.isShown {
+                environment.ordering.orderBar(bar, above: active)
+            }
+        }
+        refreshBars()
     }
 
     private func orderBarNow(_ groupID: WindowGroup.ID) {
