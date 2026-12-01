@@ -6,7 +6,7 @@ The auto-resume job reads this file to decide what to do next.
 ## Now
 - M0 workspace setup: **done** (lead)
 - M1 feasibility gate: **PASSED** 2026-11-30 (owner reviewed; E4 100/100 from the agent app; E5 visually clean)
-- M2 window engine + coordinator: in progress
+- M2 window engine + coordinator: **merged** (PRs #7, #8). **Ready for owner hands-on test** (see the latest entry)
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -88,3 +88,30 @@ Lead decisions on open questions:
 4. Menu "Ungroup All" dissolves every group; the bar's version dissolves one group. Confirmed.
 5. Creating a group keeps the window's outer frame, and the top 34 pt becomes the tab bar. Confirmed (no window jumps; nothing goes off-screen).
 Skipped (later): the ⌃⌥A window picker, notice pop-ups, playground on the coordinator.
+
+### 2026-12-01, lead: merged PR #7 (AXWindowEngine). M2 ready for owner hands-on test
+- Verified merged with main: TandemKit has 262 tests, 5/5 consecutive runs pass; the IntegrationTests package builds; the app builds with the real engine (`makeWindowEngine()` → `AXWindowEngine()`).
+- Fixed on main: an intermittent test-process crash in CoordinatorTests (the harness captured `unowned self` while coordinator tasks outlived the test). Now `weak`; 10/10 runs pass.
+- New engine finding: **a locked screen makes AX return placeholder windows**. The engine pauses reconciliation while locked and reconciles on unlock (L-38). Integration tests skip themselves while locked; they have **not yet run against real windows**.
+- Lead decisions on open questions:
+  1. TandemCore additions (`hiddenNativeTab`/`shownNativeTab` change kinds, `appResponsive`, `focusNotConfirmed`): deferred to one ADR after the hands-on test, so we change the contract once, with real data.
+  2. FakeWindowEngine `simulateAppTerminated` should match the real engine (no per-window `disappeared`). Follow-up for the next coordinator/QA task.
+  3. Engine-initiated minimize/deminimize events are suppressed. The coordinator only reacts to user-initiated ones, and its own minimize updates its state directly. OK.
+  4. Park is untested on real windows. It stays opt-in; occlusion is the default.
+
+#### Owner hands-on test (M2 exit)
+1. **Unlock the Mac**, then run the engine integration suite (it only touches its own FixtureApp windows):
+   `IntegrationTests/run.sh` (the exit criterion is 10 runs in a row: `for i in $(seq 10); do IntegrationTests/run.sh || break; done`)
+2. Build and launch the dev app:
+   `xcodegen generate && xcodebuild -project TandemTabs.xcodeproj -scheme TandemTabs -configuration Debug -derivedDataPath build/DerivedData build && open build/DerivedData/Build/Products/Debug/TandemTabs.app`
+3. Grant Accessibility once to `build/DerivedData/Build/Products/Debug/TandemTabs.app` (bundle `io.github.tandemtabs.TandemTabs.dev`; it's signed with your Apple Development identity, so the grant survives rebuilds). Then quit and relaunch the app.
+4. Try it with throwaway windows (e.g. a TextEdit doc, a Terminal window, a Finder window):
+   - Focus TextEdit → **⌃⌥T** (new group; the tab bar appears in the top strip of the window)
+   - Focus Terminal → **⌃⌥A** (adds it to the group; it moves behind TextEdit at the same frame)
+   - Focus Finder → **⌃⌥A**
+   - Switch with tab clicks, **⌃⌥←/→**, **⌃⌥1–3**; type in each to confirm focus
+   - Drag the tab bar to move the group; resize the active window and check the others follow
+   - Drag a tab to reorder; drag a tab down out of the bar to detach; ✕ removes a tab without closing the window
+   - Quit TandemTabs and relaunch: the group should come back
+   - Menu bar icon → **Ungroup All** restores the original frames
+5. Report anything odd (flicker, wrong window focused, bar in the wrong place, a window that won't move). Known gaps: no ⌃⌥A picker yet, no notice pop-ups (see menu → Recent Issues), fullscreen/Spaces/Stage Manager untested.
