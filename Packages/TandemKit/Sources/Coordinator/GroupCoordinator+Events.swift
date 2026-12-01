@@ -120,12 +120,13 @@ extension GroupCoordinator {
         hiddenNativeTabs.remove(id)
         minimizeFallback.remove(id)
         expectedFrames[id] = nil
-        if focusedWindow == id { focusedWindow = nil }
+        let wasFocused = focusedWindow == id
+        if wasFocused { focusedWindow = nil }
         guard let tabID = tabID(boundTo: id) else { return }
         let title = workspace.allTabs.first { $0.id == tabID }?.reference.lastKnownTitle ?? ""
 
         if closeRequested.contains(tabID) {
-            removeClosedTab(tabID, title: title)
+            removeClosedTab(tabID, title: title, wasFocused: wasFocused)
             return
         }
         bindings[tabID] = .disconnected
@@ -136,21 +137,22 @@ extension GroupCoordinator {
             guard let self, !Task.isCancelled, self.pendingRemovals[tabID] != nil else { return }
             self.pendingRemovals[tabID] = nil
             guard self.bindings[tabID] == .disconnected else { return }
-            self.removeClosedTab(tabID, title: title)
+            self.removeClosedTab(tabID, title: title, wasFocused: wasFocused)
         }
         pendingRemovals[tabID] = (id.pid, task)
         refreshBars()
     }
 
-    private func removeClosedTab(_ tabID: GroupTab.ID, title: String) {
+    /// Removes a closed window's tab. When that window had the focus and nothing else took it,
+    /// the group's next tab is shown so the group stays usable.
+    private func removeClosedTab(_ tabID: GroupTab.ID, title: String, wasFocused: Bool) {
         guard let removal = try? workspace.removeTab(tabID) else { return }
         forgetTab(tabID)
         let name = title.isEmpty ? removal.tab.reference.appDisplayName : "“\(title)”"
         post(.info, "\(name) was closed, so its tab was removed.")
         persist()
         refreshBars()
-        if !removal.groupDeleted, focusedWindow == nil, let next = removal.newActiveTabID,
-           let group = workspace.group(withID: removal.groupID), shouldShowBar(for: group) {
+        if wasFocused, !removal.groupDeleted, focusedWindow == nil, let next = removal.newActiveTabID {
             Task { await selectTab(next) }
         }
     }
