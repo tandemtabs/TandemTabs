@@ -167,3 +167,9 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Done: session-scoped window-number hint in WindowReference (TandemCore change, ADR-0011); resolver +8 for a same-session number match.
 - Tests: unit 294/294 ×3 (SessionWindowHintTests, identicalWindowsRebindByWindowNumberAfterRestart); integration 10/10.
 - Open: the current state.json has no hints yet. Pick the right Terminal window once per tab; from then on restarts keep them apart. Owner re-test of the restart.
+
+## 2026-12-01: Mission Control (owner screenshot)
+- Owner: in Mission Control, grouped windows show separately and the bar is a loose strip; wants them "all under TandemTabs".
+- One combined thumbnail is impossible with public APIs (no embedding of foreign windows; mirroring needs Screen Recording, which we promise not to use).
+- Done: the bar panel is `.transient`, so Mission Control/Exposé hide it. Unit 294/294 ×3.
+- Open: owner decision on hiding inactive tabs from Mission Control (minimize-based option, trade-offs in the chat).

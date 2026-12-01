@@ -27,7 +27,10 @@ public final class TabBarPanel: NSPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.animationBehavior = .none
-        panel.collectionBehavior = [.managed, .ignoresCycle, .fullScreenAuxiliary]
+        // `.transient`: Mission Control / Exposé hide the bar instead of showing it as a loose
+        // strip next to the group's windows (owner test 2026-12-01). The bar is hidden whenever
+        // focus leaves the group, so floating between Spaces never shows it on the wrong one.
+        panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
         // A borderless panel defaults to the "system dialog" subrole, which VoiceOver announces as
         // such; the bar is a floating panel.
         panel.setAccessibilityRole(.window)
