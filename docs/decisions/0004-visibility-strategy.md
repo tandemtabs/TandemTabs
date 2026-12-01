@@ -14,3 +14,14 @@ to its character grid (646×418 requested → 647×413), so a few pixels of an i
   The group content frame becomes the largest frame every member accepts (the union of minimums, clamped to the
   screen). When a member still differs by more than 2 pt, it is centered behind the active window. If it would visibly
   peek out by more than 8 pt, that app gets the Minimize fallback, and `KNOWN_LIMITATIONS.md` gets an entry.
+
+## Revision 2026-12-01: only visible overhang counts
+
+Owner test: unused tabs kept getting minimized. Chrome and Warp kept an ~798 pt height against a
+765 pt content frame, so their extra height hung off the bottom of the screen. That overhang
+could not be seen, yet it triggered the Minimize fallback. Now:
+
+- The peek check uses the member's frame clipped to the screen. Overhang past a screen edge never
+  triggers the fallback.
+- The engine retries once when an app snaps back to a larger size: it sets ~90 % of the target
+  first, then the target (Chrome rejects 798→765 but accepts 700→765).
