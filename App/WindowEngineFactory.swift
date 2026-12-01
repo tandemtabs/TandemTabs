@@ -1,13 +1,14 @@
 import CoreGraphics
 import TandemCore
+import WindowEngine
 
-/// The ONE place the app chooses its window engine. When the real `AXWindowEngine` merges,
-/// replace the body with it (e.g. `AXWindowEngine()`); nothing else in the app changes.
+/// The ONE place the app chooses its window engine: the real Accessibility engine (M2).
+/// It starts lazily on the first `discoverWindows()`.
 func makeWindowEngine() -> any WindowManaging {
-    UnavailableWindowEngine()
+    AXWindowEngine()
 }
 
-/// Stand-in until the real engine lands: it lists no windows, emits no events and refuses every
+/// Stand-in kept for tests and builds without the engine: it lists no windows, emits no events and refuses every
 /// operation with `.unsupported`, so the coordinator surfaces a notice instead of pretending.
 struct UnavailableWindowEngine: WindowManaging {
     let events = AsyncStream<WindowEvent> { _ in }
