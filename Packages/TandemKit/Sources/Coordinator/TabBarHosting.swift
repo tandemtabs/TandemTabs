@@ -75,17 +75,21 @@ public final class AppKitTabBarHost: TabBarHosting {
     public func show(aboveContentFrame contentFrame: CGRect) {
         let frame = TabBarGeometry.panelFrame(forContentFrame: contentFrame, primaryScreenHeight: primaryScreenHeight())
         if panel.frame != frame { panel.setFrame(frame, display: true) }
+        // Floating while shown (ADR-0005, revised): at the normal level, every click inside the
+        // active app raised its window above the bar until the ordering retries caught up, so the
+        // bar flickered on each click. The bar is only shown while its group's window is the
+        // focused window, so floating never puts it over an unrelated app.
+        if panel.level != .floating { panel.level = .floating }
         if !panel.isVisible { panel.orderFront(nil) }
     }
 
     public func hide() {
         if panel.isVisible { controller.hide() }
+        if panel.level != .normal { panel.level = .normal }
     }
 
-    public func setFloating(_ floating: Bool) {
-        let level: NSWindow.Level = floating ? .floating : .normal
-        if panel.level != level { panel.level = level }
-    }
+    /// The bar already floats whenever it is shown; nothing extra to do during switches.
+    public func setFloating(_ floating: Bool) {}
 
     public func close() {
         controller.hide()

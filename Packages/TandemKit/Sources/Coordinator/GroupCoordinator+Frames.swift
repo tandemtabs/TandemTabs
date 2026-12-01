@@ -38,6 +38,14 @@ extension GroupCoordinator {
 
     // MARK: Group negotiation (ADR-0004)
 
+    /// Where a group's *content* may live: the visible screen frame minus a bar-height strip at the
+    /// top, which is reserved for the tab bar.
+    func contentBounds(for rect: CGRect) -> CGRect? {
+        guard let screen = environment.screenFrame(rect), !screen.isNull, screen.height > environment.barHeight else { return nil }
+        return CGRect(x: screen.minX, y: screen.minY + environment.barHeight,
+                      width: screen.width, height: screen.height - environment.barHeight)
+    }
+
     /// Brings every frame-managed member of a group to `target` and negotiates the content frame:
     /// 1. Set each member that is not already there (actual frames are read back).
     /// 2. The content frame grows to the largest accepted size (clamped to the screen); members
@@ -47,7 +55,10 @@ extension GroupCoordinator {
     /// Stores the negotiated frame in the group and returns it. `incoming` is a window about to
     /// become active (it is never minimized by the fallback).
     @discardableResult
-    func syncFrames(groupID: WindowGroup.ID, target: CGRect, incoming: WindowIdentifier? = nil) async -> FrameSyncResult {
+    func syncFrames(groupID: WindowGroup.ID, target requested: CGRect, incoming: WindowIdentifier? = nil) async -> FrameSyncResult {
+        // The bar sits above the content, so the content may never start higher than the screen's
+        // visible top + bar height (otherwise the bar ends up over the apps' own title bars).
+        let target = FrameMath.negotiatedFrame(target: requested, accepted: [], screen: contentBounds(for: requested))
         guard let group = workspace.group(withID: groupID) else {
             return FrameSyncResult(contentFrame: target, failed: [])
         }
@@ -66,7 +77,7 @@ extension GroupCoordinator {
         }
 
         let negotiated = FrameMath.negotiatedFrame(
-            target: target, accepted: Array(actual.values), screen: environment.screenFrame(target)
+            target: target, accepted: Array(actual.values), screen: contentBounds(for: target)
         )
         if !FrameMath.approximatelyEqual(negotiated, target) {
             for id in members where !failed.contains(id) {
