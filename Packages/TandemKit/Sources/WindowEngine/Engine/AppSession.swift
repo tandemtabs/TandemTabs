@@ -153,6 +153,9 @@ actor AppSession {
     func reconcile() throws(WindowEngineError) -> [WindowDescriptor] {
         guard !terminated else { return [] }
         ensureObserver()
+        // While the screen is locked AX returns placeholder windows (ScreenSession); keep the
+        // last known state instead of reporting every window as gone.
+        if ScreenSession.isLocked { return descriptors }
         let list = try ax(nil) { () throws(AXFailure) in try appElement.elements(kAXWindowsAttribute) }
         appHidden = (try? WindowStateReader.optional { () throws(AXFailure) in
             try appElement.bool(kAXHiddenAttribute)

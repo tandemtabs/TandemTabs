@@ -70,6 +70,7 @@ public actor AXWindowEngine: WindowManaging {
     private var stopped = false
     private var trusted: Bool
     private var observerTokens: [any NSObjectProtocol] = []
+    private var distributedTokens: [any NSObjectProtocol] = []
     private var signalTask: Task<Void, Never>?
     private var permissionTask: Task<Void, Never>?
 
@@ -124,6 +125,8 @@ public actor AXWindowEngine: WindowManaging {
             NotificationCenter.default.removeObserver(token)
         }
         observerTokens.removeAll()
+        for token in distributedTokens { DistributedNotificationCenter.default().removeObserver(token) }
+        distributedTokens.removeAll()
         signalTask?.cancel()
         permissionTask?.cancel()
         signals.finish()
@@ -180,6 +183,13 @@ public actor AXWindowEngine: WindowManaging {
         ) { _ in
             signals.yield(.reconcileAll(reason: "screen parameters"))
         })
+        let distributed = DistributedNotificationCenter.default()
+        let unlockToken = distributed.addObserver(
+            forName: Notification.Name(ScreenSession.unlockedNotification), object: nil, queue: nil
+        ) { _ in
+            signals.yield(.reconcileAll(reason: "screen unlocked"))
+        }
+        distributedTokens.append(unlockToken)
     }
 
     // MARK: - Signals
