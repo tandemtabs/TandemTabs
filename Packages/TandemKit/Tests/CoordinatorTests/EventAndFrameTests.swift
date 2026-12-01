@@ -106,25 +106,23 @@ private typealias W = FakeWindowEngine
         #expect(h.coordinator.group(groupID)?.contentFrame == Harness.content)
     }
 
-    @Test func memberThatWouldPeekOutGetsMinimizeFallback() async throws {
+    /// Owner test 2026-12-01: overhang the user cannot see (past the screen edge) must not trigger
+    /// the Minimize fallback; inactive members simply stay behind the active one.
+    @Test func offscreenOverhangIsNotMinimized() async throws {
         let h = Harness()
         defer { h.cleanUp() }
         h.screen = CGRect(x: 0, y: 25, width: 1440, height: 875)
         let groupID = try await h.startWithGroup(front: W.terminal)
-        // Wider than the screen: the group cannot grow enough, so Chrome would peek out.
+        // Wider than the screen: the extra width hangs off-screen, which nobody sees.
         await h.engine.setMinimumSize(CGSize(width: 1600, height: 700), for: W.chromeDocs)
         let chromeTab = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
-        #expect(h.coordinator.minimizeFallback.contains(W.chromeDocs))
-        #expect(h.coordinator.notices.contains { $0.message.contains("minimized while its tab is not selected") })
+        #expect(!h.coordinator.minimizeFallback.contains(W.chromeDocs))
         #expect(h.coordinator.group(groupID)?.activeTabID == chromeTab)
 
-        // Switching away minimizes it; switching back restores it.
         let terminalTab = try #require(h.coordinator.group(groupID)?.tabs.first?.id)
         await h.coordinator.selectTab(terminalTab)
-        #expect(await h.engine.visibility[W.chromeDocs] == .hidden)
-        #expect(h.bar(for: groupID)?.lastStatuses[chromeTab] == .minimized)
-        await h.coordinator.selectTab(chromeTab)
-        #expect(await h.engine.visibility[W.chromeDocs] == .visible)
+        #expect(await h.engine.visibility[W.chromeDocs] != .hidden)
+        #expect(h.bar(for: groupID)?.lastStatuses[chromeTab] != .minimized)
     }
 
     @Test func negotiationMath() {

@@ -409,7 +409,23 @@ actor AppSession {
                 if setFailure == nil { setFailure = error }
             }
         }
-        let actual = try await readBackFrame(item.element, id: id, target: target)
+        var actual = try await readBackFrame(item.element, id: id, target: target)
+        // Snap-back: some apps (Chrome with a full-height window) ignore a small shrink and keep the
+        // larger size, but accept the same size when approached from below (owner test 2026-12-01).
+        // Retry once: undershoot by 10%, then the target.
+        if case .rejected = FrameMath.verdict(requested: target, actual: actual),
+           actual.width > target.width + 1 || actual.height > target.height + 1 {
+            let under = CGSize(width: (target.width * 0.9).rounded(), height: (target.height * 0.9).rounded())
+            for size in [under, target.size] {
+                do { try item.element.setSize(size, for: kAXSizeAttribute) } catch {
+                    if WindowStateReader.isFatal(error) { restoreEnhancedUI(euiWasOn); throw map(error, window: id) }
+                }
+            }
+            if !FrameMath.originsMatch(actual.origin, target.origin, tolerance: 0.5) {
+                try? item.element.setPoint(target.origin, for: kAXPositionAttribute)
+            }
+            actual = try await readBackFrame(item.element, id: id, target: target)
+        }
         restoreEnhancedUI(euiWasOn)
         let now = monotonicNanos()
         echoes.expect(target, for: token, now: now)

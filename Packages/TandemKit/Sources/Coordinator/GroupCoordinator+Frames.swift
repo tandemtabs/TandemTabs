@@ -97,7 +97,10 @@ extension GroupCoordinator {
                   !FrameMath.approximatelyEqual(current, negotiated, tolerance: FrameMath.centerTolerance)
             else { continue }
             let centered = FrameMath.centered(current.size, in: negotiated)
-            if FrameMath.peek(of: centered, outside: negotiated) > FrameMath.peekTolerance {
+            // Only overhang the user can see counts: a window hanging below the screen edge (or under
+            // the Dock area) is invisible and must not be minimized (owner test 2026-12-01).
+            let visibleCentered = environment.screenFrame(negotiated).map { centered.intersection($0) } ?? centered
+            if !visibleCentered.isNull, FrameMath.peek(of: visibleCentered, outside: negotiated) > FrameMath.peekTolerance {
                 if minimizeFallback.insert(id).inserted {
                     post(.warning, "\(subject(for: id)) cannot fit the group size, so it is minimized while its tab is not selected.")
                 }

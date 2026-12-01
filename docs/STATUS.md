@@ -138,3 +138,8 @@ Verified merged with main: 280 tests, 3/3 runs pass; app builds; TandemCore unch
 - Open: keyboard tracking when the menu pops from the non-activating panel needs the owner's check; windows on other Spaces
   are not listed (L-entry later).
 Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window; try arrows/Return/Esc; menu-bar icon → Add Window to Group.
+
+## 2026-12-01: fix: unused tabs no longer minimized for off-screen overhang
+- Done: the peek check counts only on-screen overhang (ADR-0004 revision); the engine retries a snap-back resize (undershoot, then target).
+- Tests: unit 282/282 ×3; integration 10/10. `memberThatWouldPeekOutGetsMinimizeFallback` was replaced by `offscreenOverhangIsNotMinimized`.
+- Open: re-test by the owner with Chrome + Warp in a group.
