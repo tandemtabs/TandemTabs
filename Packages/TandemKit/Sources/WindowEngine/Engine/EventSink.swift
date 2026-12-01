@@ -22,7 +22,7 @@ final class EventSink: @unchecked Sendable {
         let send = lock.withLock { () -> Bool in
             guard !finished else { return false }
             if case .disappeared(let id) = event, case .some(.some(let focused)) = lastFocused, focused == id {
-                lastFocused = .some(nil)
+                lastFocused = .none  // unknown: the next report goes out
             }
             return true
         }
