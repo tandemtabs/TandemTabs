@@ -115,3 +115,11 @@ Skipped (later): the ⌃⌥A window picker, notice pop-ups, playground on the co
    - Quit TandemTabs and relaunch: the group should come back
    - Menu bar icon → **Ungroup All** restores the original frames
 5. Report anything odd (flicker, wrong window focused, bar in the wrong place, a window that won't move). Known gaps: no ⌃⌥A picker yet, no notice pop-ups (see menu → Recent Issues), fullscreen/Spaces/Stage Manager untested.
+
+### 2026-12-01, lead: first real-window integration runs (owner present, screen unlocked)
+- First run: 9/10. `minimizeAndParkVisibilityStrategies` failed every time with `timeout`: the (de)minimize animation
+  blocks the app's main thread past the 0.25 s AX timeout. Fixed in AppSession (a timeout inside the 1.5 s confirmation
+  window means "not yet" and no longer marks the app unresponsive).
+- After the fix: 3/3, then 9/10 while xcodebuild was compiling the app concurrently (failing test not captured), then **10/10** on a quiet machine.
+  Under heavy CPU load, AX timing tests can still be marginal; watch for this in M5.
+- Unit tests: 262 pass.
