@@ -566,23 +566,35 @@ actor AppSession {
             guard item.descriptor.capabilities.contains(.minimize) else { throw .unsupported(id, operation: "minimize") }
             let wantMinimized = visibility == .hidden
             minimizeEchoes[token] = (wantMinimized, monotonicNanos() + 2_000_000_000)
+            // The (de)minimize animation keeps the app's main thread busy, so AX requests can time
+            // out while it runs. That is expected here: a timeout during this window is "not yet",
+            // not "unresponsive". Only element-gone / permission errors are fatal.
             do { try item.element.setBool(wantMinimized, for: kAXMinimizedAttribute) } catch {
-                if WindowStateReader.isFatal(error) { throw map(error, window: id) }
+                if WindowStateReader.isFatal(error), !error.isTimeoutLike { throw map(error, window: id) }
             }
             // E12: the set returns at once but the animation is asynchronous. Poll.
             let deadline = monotonicNanos() + 1_500_000_000
+            var lastTimedOut = false
             while true {
-                let state = try ax(id) { () throws(AXFailure) in
-                    try WindowStateReader.optional { () throws(AXFailure) in try item.element.bool(kAXMinimizedAttribute) }
-                }
-                if state == wantMinimized {
-                    tracked[token]?.descriptor.isMinimized = wantMinimized
-                    return
+                do {
+                    let state = try WindowStateReader.optional { () throws(AXFailure) in
+                        try item.element.bool(kAXMinimizedAttribute)
+                    }
+                    lastTimedOut = false
+                    if state == wantMinimized {
+                        isUnresponsive = false
+                        tracked[token]?.descriptor.isMinimized = wantMinimized
+                        return
+                    }
+                } catch {
+                    guard error.isTimeoutLike else { throw map(error, window: id) }
+                    lastTimedOut = true
                 }
                 if monotonicNanos() >= deadline { break }
                 try? await Task.sleep(for: .milliseconds(20))
             }
             minimizeEchoes[token] = nil
+            if lastTimedOut { throw map(AXFailure(code: AXError.cannotComplete.rawValue, operation: "get \(kAXMinimizedAttribute)"), window: id) }
             throw .axFailure(code: AXError.failure.rawValue,
                              operation: wantMinimized ? "minimize not confirmed" : "deminimize not confirmed")
 
