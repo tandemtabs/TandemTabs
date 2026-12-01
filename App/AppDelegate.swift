@@ -1,11 +1,12 @@
 import AppKit
 import ApplicationServices
+import Coordinator
 import TandemUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
-    private lazy var onboarding = OnboardingWindowController()
+    private lazy var app = AppCoordinator()
     #if DEBUG
     private lazy var playground = UIPlaygroundController()
     #endif
@@ -18,9 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
 
-        if !AXIsProcessTrusted() {
-            onboarding.show()
-        }
+        app.onNoticesChanged = { [weak self] in self?.updateStatusTooltip() }
+        app.start()
+
         #if DEBUG
         // `-TTOpenPlayground YES` opens the UI Playground at launch (used for screenshots).
         if UserDefaults.standard.bool(forKey: "TTOpenPlayground") {
@@ -42,26 +43,81 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
     }
 
+    /// Flushes the debounced state save before quitting (§5.3).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task { @MainActor in
+            await app.shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         menu.addItem(withTitle: "TandemTabs \(version)", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
-        if AXIsProcessTrusted() {
-            menu.addItem(withTitle: "Accessibility: Granted", action: nil, keyEquivalent: "")
-        } else {
-            menu.addItem(withTitle: "Grant Accessibility Access…", action: #selector(showOnboarding), keyEquivalent: "")
+
+        let newGroup = menu.addItem(withTitle: "New Group from Front Window", action: #selector(newGroup), keyEquivalent: "t")
+        newGroup.keyEquivalentModifierMask = [.control, .option]
+        let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
+        ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
+        menu.autoenablesItems = false
+
+        if let latest = app.coordinator.notices.last {
+            menu.addItem(.separator())
+            let recent = NSMenuItem(title: "Recent Issues", action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            for notice in app.coordinator.notices.suffix(10).reversed() {
+                let entry = NSMenuItem(title: notice.message, action: nil, keyEquivalent: "")
+                entry.image = NSImage(systemSymbolName: Self.symbol(for: notice.severity), accessibilityDescription: nil)
+                submenu.addItem(entry)
+            }
+            recent.submenu = submenu
+            menu.addItem(withTitle: latest.message, action: nil, keyEquivalent: "").isEnabled = false
+            menu.addItem(recent)
         }
+
+        menu.addItem(.separator())
+        if app.isTrusted {
+            menu.addItem(withTitle: "Accessibility: Granted", action: nil, keyEquivalent: "").isEnabled = false
+        }
+        menu.addItem(withTitle: app.isTrusted ? "Show Onboarding…" : "Grant Accessibility Access…",
+                     action: #selector(showOnboarding), keyEquivalent: "")
         #if DEBUG
         menu.addItem(.separator())
         menu.addItem(withTitle: "UI Playground (Debug)…", action: #selector(showPlayground), keyEquivalent: "")
         #endif
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit TandemTabs", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        for item in menu.items where item.action != nil && item.target == nil
+            && item.action != #selector(NSApplication.terminate(_:)) {
+            item.target = self
+        }
+    }
+
+    private static func symbol(for severity: CoordinatorNotice.Severity) -> String {
+        switch severity {
+        case .info: "info.circle"
+        case .warning: "exclamationmark.triangle"
+        case .error: "xmark.octagon"
+        }
+    }
+
+    private func updateStatusTooltip() {
+        statusItem?.button?.toolTip = app.coordinator.notices.last.map { "TandemTabs: \($0.message)" } ?? "TandemTabs"
+    }
+
+    @objc private func newGroup() {
+        Task { await app.coordinator.createGroupFromFrontWindow() }
+    }
+
+    @objc private func ungroupAll() {
+        Task { await app.coordinator.ungroupAll() }
     }
 
     @objc private func showOnboarding() {
-        onboarding.show()
+        app.showOnboarding()
     }
 
     #if DEBUG

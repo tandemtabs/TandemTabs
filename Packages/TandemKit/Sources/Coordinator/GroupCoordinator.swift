@@ -214,7 +214,7 @@ public final class GroupCoordinator {
 
     // MARK: Notices
 
-    func post(_ severity: CoordinatorNotice.Severity, _ message: String, error: WindowEngineError? = nil) {
+    public func post(_ severity: CoordinatorNotice.Severity, _ message: String, error: WindowEngineError? = nil) {
         let notice = CoordinatorNotice(severity: severity, message: message, engineError: error)
         notices.append(notice)
         if notices.count > Self.maxNotices { notices.removeFirst(notices.count - Self.maxNotices) }
