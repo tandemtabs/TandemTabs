@@ -123,14 +123,30 @@ public final class SettingsWindowController {
     public func show() {
         if window == nil {
             let hosting = NSHostingController(rootView: makeView())
+            hosting.sizingOptions = .preferredContentSize
             let window = NSWindow(contentViewController: hosting)
             window.title = "TandemTabs Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.center()
             self.window = window
         }
+        guard let window else { return }
+        if !window.isVisible {
+            // Size to the SwiftUI content first, then center on the screen with the mouse, so
+            // the window is not centered at its pre-layout size and then grown off-center.
+            if let content = window.contentViewController?.view {
+                content.layoutSubtreeIfNeeded()
+                window.setContentSize(content.fittingSize)
+            }
+            let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+            if let visible = screen?.visibleFrame {
+                let size = window.frame.size
+                window.setFrameOrigin(NSPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2 + visible.height * 0.08))
+            } else {
+                window.center()
+            }
+        }
         NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 }
