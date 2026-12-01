@@ -1,0 +1,300 @@
+import CoreGraphics
+import Foundation
+import GroupManager
+import Persistence
+import TandemCore
+import TandemUI
+
+/// Injectable collaborators of the coordinator. The defaults are the real AppKit pieces.
+public struct CoordinatorEnvironment {
+    /// Creates one group's tab bar.
+    public var makeTabBar: @MainActor (WindowGroup) -> any TabBarHosting
+    /// Orders a bar above the group's active window (ADR-0005).
+    public var ordering: any TabBarOrdering
+    /// The visible frame (global, top-left) of the screen containing a rect, used to clamp the
+    /// negotiated group frame. nil when unknown.
+    public var screenFrame: @MainActor (CGRect) -> CGRect?
+    /// Used for the ordering retry schedule and the close grace period.
+    public var sleep: @Sendable (Duration) async throws -> Void
+    /// ADR-0005: re-order the bar at these offsets after every trigger.
+    public var orderingSchedule: [Duration]
+    /// How long a disappeared window's tab waits for an `appTerminated` (which keeps it as
+    /// "disconnected") before it is removed as "closed".
+    public var closeGracePeriod: Duration
+    /// Debounce for saving `state.json` (§5.3).
+    public var saveDelay: Duration
+    public var barHeight: CGFloat
+
+    public static let defaultOrderingSchedule: [Duration] = [.zero, .milliseconds(50), .milliseconds(150), .milliseconds(300)]
+
+    @MainActor
+    public init(
+        makeTabBar: @escaping @MainActor (WindowGroup) -> any TabBarHosting = { AppKitTabBarHost(group: $0) },
+        ordering: any TabBarOrdering = AppKitTabBarOrdering(),
+        screenFrame: @escaping @MainActor (CGRect) -> CGRect? = { _ in nil },
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        orderingSchedule: [Duration] = CoordinatorEnvironment.defaultOrderingSchedule,
+        closeGracePeriod: Duration = .milliseconds(750),
+        saveDelay: Duration = .milliseconds(500),
+        barHeight: CGFloat = TabBarGeometry.barHeight
+    ) {
+        self.makeTabBar = makeTabBar
+        self.ordering = ordering
+        self.screenFrame = screenFrame
+        self.sleep = sleep
+        self.orderingSchedule = orderingSchedule
+        self.closeGracePeriod = closeGracePeriod
+        self.saveDelay = saveDelay
+        self.barHeight = barHeight
+    }
+}
+
+/// The single consumer of `WindowManaging.events` and the only writer of group state
+/// (PROJECT_PLAN §3.4). Owns the persisted `Workspace`, the runtime bindings (never persisted),
+/// one tab bar per group, and saving through `JSONStateStore` + `Debouncer`.
+///
+/// Every engine failure is reported through `notices` / `onNotice`; a flow that fails never
+/// leaves the model claiming it succeeded.
+@MainActor
+public final class GroupCoordinator {
+    // MARK: Public state
+
+    public internal(set) var workspace: Workspace
+    /// Runtime-only link of every tab to a live window (§5.2).
+    public internal(set) var bindings: [GroupTab.ID: BindingState] = [:]
+    /// The live windows the coordinator knows about (from discovery and events).
+    public internal(set) var windows: [WindowIdentifier: WindowDescriptor] = [:]
+    public internal(set) var focusedWindow: WindowIdentifier?
+    /// Target of ⌃⌥A and fallback of the tab hotkeys.
+    public internal(set) var mostRecentGroupID: WindowGroup.ID?
+    public internal(set) var unresponsivePIDs: Set<pid_t> = []
+    /// Grouped windows that are background tabs of their app's native tabs (ADR-0009).
+    public internal(set) var hiddenNativeTabs: Set<WindowIdentifier> = []
+    /// Members that would peek out of the group and therefore use the Minimize strategy while
+    /// inactive (ADR-0004 fallback).
+    public internal(set) var minimizeFallback: Set<WindowIdentifier> = []
+    public internal(set) var isPermissionGranted = true
+    /// Most recent notices, newest last (bounded).
+    public internal(set) var notices: [CoordinatorNotice] = []
+    public static let maxNotices = 50
+
+    /// Called for every new notice (the app shows them in the menu bar).
+    public var onNotice: @MainActor (CoordinatorNotice) -> Void = { _ in }
+    /// Called after any change of groups, bindings or bars.
+    public var onChange: @MainActor () -> Void = {}
+
+    // MARK: Collaborators
+
+    public let engine: any WindowManaging
+    let environment: CoordinatorEnvironment
+    private let store: JSONStateStore?
+    let resolver = WindowResolver()
+    private var saver: Debouncer<UInt64>?
+    private var saveGeneration: UInt64 = 0
+    private var isDirty = false
+    private var persistenceBlocked = false
+
+    // MARK: Runtime bookkeeping
+
+    var bars: [WindowGroup.ID: any TabBarHosting] = [:]
+    var eventsTask: Task<Void, Never>?
+    var orderingTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
+    /// Tabs whose window disappeared, waiting `closeGracePeriod` before removal.
+    var pendingRemovals: [GroupTab.ID: (pid: pid_t, task: Task<Void, Never>)] = [:]
+    /// Tabs whose window we asked the engine to close: removed as soon as it disappears.
+    var closeRequested: Set<GroupTab.ID> = []
+    /// Frames the coordinator set, to drop their echo if the engine reports them (§3.4).
+    var expectedFrames: [WindowIdentifier: CGRect] = [:]
+    /// Coalesced group frame changes (follow and bar drag) waiting to be applied.
+    var pendingGroupFrames: [WindowGroup.ID: CGRect] = [:]
+    var frameSyncTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
+    var barDragOrigins: [WindowGroup.ID: CGRect] = [:]
+
+    public init(
+        engine: any WindowManaging,
+        store: JSONStateStore?,
+        workspace: Workspace = Workspace(),
+        environment: CoordinatorEnvironment = CoordinatorEnvironment()
+    ) {
+        self.engine = engine
+        self.store = store
+        self.workspace = workspace
+        self.environment = environment
+        if store != nil {
+            saver = Debouncer<UInt64>(delay: environment.saveDelay) { [weak self] _ in
+                await self?.saveNow()
+            }
+        }
+        for tab in workspace.allTabs { bindings[tab.id] = .searching }
+    }
+
+    // MARK: Lifecycle
+
+    /// Restore on launch: load state → discover windows → resolve tabs → sync frames, then start
+    /// consuming engine events.
+    public func start() async {
+        await loadState()
+        await reconcile()
+        for group in workspace.groups {
+            if let content = group.contentFrame { _ = await syncFrames(groupID: group.id, target: content) }
+        }
+        refreshBars()
+        startEventLoop()
+    }
+
+    /// Stops consuming events, cancels timers and closes every bar. Call `flush()` first on quit.
+    public func stop() {
+        eventsTask?.cancel()
+        eventsTask = nil
+        for task in orderingTasks.values { task.cancel() }
+        orderingTasks.removeAll()
+        for entry in pendingRemovals.values { entry.task.cancel() }
+        pendingRemovals.removeAll()
+        for task in frameSyncTasks.values { task.cancel() }
+        frameSyncTasks.removeAll()
+        for bar in bars.values { bar.close() }
+        bars.removeAll()
+    }
+
+    /// Writes any pending change now. Call on app termination.
+    public func flush() async {
+        if let saver { await saver.cancel() }
+        if isDirty { await saveNow() }
+    }
+
+    func startEventLoop() {
+        guard eventsTask == nil else { return }
+        let stream = engine.events
+        eventsTask = Task { [weak self] in
+            for await event in stream {
+                guard let self, !Task.isCancelled else { return }
+                await self.handle(event)
+            }
+        }
+    }
+
+    // MARK: Persistence
+
+    private func loadState() async {
+        guard let store else { return }
+        do throws(PersistenceError) {
+            let result = try await store.load()
+            workspace = result.workspaces.first ?? Workspace()
+            if case let .recoveredFromCorruption(backupURL, reason) = result.source {
+                post(.warning, "Saved groups were unreadable (\(reason)) and were moved to \(backupURL.lastPathComponent). Starting empty.")
+            }
+        } catch {
+            if case .unsupportedSchemaVersion = error { persistenceBlocked = true }
+            post(.error, error.userDescription)
+            workspace = Workspace()
+        }
+        bindings = Dictionary(uniqueKeysWithValues: workspace.allTabs.map { ($0.id, BindingState.searching) })
+    }
+
+    /// Marks the workspace dirty and schedules a debounced save.
+    func persist() {
+        onChange()
+        guard let saver, !persistenceBlocked else { return }
+        isDirty = true
+        saveGeneration &+= 1
+        let generation = saveGeneration
+        Task { await saver.submit(generation) }
+    }
+
+    private func saveNow() async {
+        guard let store, isDirty, !persistenceBlocked else { return }
+        isDirty = false
+        do throws(PersistenceError) {
+            try await store.save([workspace])
+        } catch {
+            if case .unsupportedSchemaVersion = error { persistenceBlocked = true }
+            post(.error, error.userDescription)
+        }
+    }
+
+    // MARK: Notices
+
+    func post(_ severity: CoordinatorNotice.Severity, _ message: String, error: WindowEngineError? = nil) {
+        let notice = CoordinatorNotice(severity: severity, message: message, engineError: error)
+        notices.append(notice)
+        if notices.count > Self.maxNotices { notices.removeFirst(notices.count - Self.maxNotices) }
+        onNotice(notice)
+    }
+
+    /// Reports an engine failure for a window and records side effects (unresponsive, permission).
+    func report(_ error: WindowEngineError, window: WindowIdentifier?, action: String) {
+        switch error {
+        case .timeout(let pid): unresponsivePIDs.insert(pid)
+        case .permissionDenied: isPermissionGranted = false
+        default: break
+        }
+        let subject = window.map(subject(for:)) ?? "The window"
+        post(error == .permissionDenied ? .error : .warning, "Could not \(action): \(error.userDescription(subject: subject))", error: error)
+    }
+
+    func subject(for window: WindowIdentifier) -> String {
+        if let descriptor = windows[window] { return descriptor.appName }
+        if let tab = tab(boundTo: window) { return tab.reference.appDisplayName }
+        return "The window"
+    }
+
+    // MARK: Queries
+
+    public func binding(of tabID: GroupTab.ID) -> BindingState? { bindings[tabID] }
+
+    public func boundWindow(of tabID: GroupTab.ID) -> WindowIdentifier? {
+        if case let .bound(id) = bindings[tabID] { return id }
+        return nil
+    }
+
+    public func tabID(boundTo window: WindowIdentifier) -> GroupTab.ID? {
+        bindings.first { $0.value == .bound(window) }?.key
+    }
+
+    func tab(boundTo window: WindowIdentifier) -> GroupTab? {
+        tabID(boundTo: window).flatMap { id in workspace.allTabs.first { $0.id == id } }
+    }
+
+    public func group(_ id: WindowGroup.ID) -> WindowGroup? { workspace.group(withID: id) }
+
+    /// The group the user is working in: the one containing the focused window, else the most
+    /// recently used one, else the last group.
+    public var currentGroupID: WindowGroup.ID? {
+        if let focused = focusedWindow, let tabID = tabID(boundTo: focused),
+           let group = workspace.group(containing: tabID) {
+            return group.id
+        }
+        if let recent = mostRecentGroupID, workspace.group(withID: recent) != nil { return recent }
+        return workspace.groups.last?.id
+    }
+
+    /// Bound members whose frame the coordinator manages: not minimized, not fullscreen, and not
+    /// a hidden native tab.
+    func frameManagedMembers(of group: WindowGroup) -> [WindowIdentifier] {
+        group.tabs.compactMap { tab in
+            guard let id = boundWindow(of: tab.id) else { return nil }
+            let descriptor = windows[id]
+            if descriptor?.isMinimized == true || descriptor?.isFullscreen == true { return nil }
+            if hiddenNativeTabs.contains(id) { return nil }
+            return id
+        }
+    }
+
+    /// The UI status of every tab of a group.
+    public func statuses(for group: WindowGroup) -> [GroupTab.ID: TabStatus] {
+        var result: [GroupTab.ID: TabStatus] = [:]
+        for tab in group.tabs {
+            let binding = bindings[tab.id] ?? .searching
+            var status = TabStatus(
+                binding: binding,
+                isUnresponsive: boundWindow(of: tab.id).map { unresponsivePIDs.contains($0.pid) } ?? false,
+                window: boundWindow(of: tab.id).flatMap { windows[$0] }
+            )
+            if let id = boundWindow(of: tab.id), status == .bound || status == .minimized, hiddenNativeTabs.contains(id) {
+                status = .hiddenNativeTab
+            }
+            if status != .bound { result[tab.id] = status }
+        }
+        return result
+    }
+}
