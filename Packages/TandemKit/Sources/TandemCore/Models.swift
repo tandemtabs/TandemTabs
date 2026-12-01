@@ -24,6 +24,9 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
     /// Last known content rect (top-left global coordinates).
     public var contentFrame: CGRect?
     public var displayHint: DisplayHint?
+    /// ADR-0012: true = background tabs are minimized (only the selected tab shows in Mission
+    /// Control). nil/false = background tabs stay stacked behind the selected one (ADR-0004).
+    public var minimizesInactiveTabs: Bool?
 
     public init(
         id: UUID = UUID(),
@@ -31,7 +34,8 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
         tabs: [GroupTab] = [],
         activeTabID: GroupTab.ID? = nil,
         contentFrame: CGRect? = nil,
-        displayHint: DisplayHint? = nil
+        displayHint: DisplayHint? = nil,
+        minimizesInactiveTabs: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -39,6 +43,7 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
         self.activeTabID = activeTabID
         self.contentFrame = contentFrame
         self.displayHint = displayHint
+        self.minimizesInactiveTabs = minimizesInactiveTabs
     }
 }
 

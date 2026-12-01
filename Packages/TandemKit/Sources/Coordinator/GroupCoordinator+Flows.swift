@@ -204,7 +204,7 @@ extension GroupCoordinator {
         hiddenNativeTabs.remove(window)
         focusedWindow = window
         try? workspace.selectTab(tabID)
-        if let previousActive, previousActive != window, minimizeFallback.contains(previousActive) {
+        if let previousActive, previousActive != window, minimizesWhenInactive(previousActive) {
             await minimizeForFallback(previousActive)
         }
         persist()
@@ -242,6 +242,42 @@ extension GroupCoordinator {
         }
         for (index, id) in order.enumerated() {
             try? workspace.moveTab(id, toIndex: index)
+        }
+        persist()
+        refreshBars()
+    }
+
+    // MARK: Background tabs (ADR-0012)
+
+    /// True when this window is minimized while its tab is not selected: it cannot fit the group
+    /// (ADR-0004 fallback) or its group minimizes background tabs (ADR-0012).
+    func minimizesWhenInactive(_ id: WindowIdentifier) -> Bool {
+        if minimizeFallback.contains(id) { return true }
+        guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) else { return false }
+        return group.minimizesInactiveTabs == true
+    }
+
+    /// Turns "minimize background tabs" on or off for a group and applies it right away.
+    public func setMinimizesInactiveTabs(_ groupID: WindowGroup.ID, _ enabled: Bool) async {
+        guard let index = workspace.groups.firstIndex(where: { $0.id == groupID }) else { return }
+        workspace.groups[index].minimizesInactiveTabs = enabled ? true : nil
+        let group = workspace.groups[index]
+        let active = group.activeTabID.flatMap(boundWindow(of:))
+        var restored = false
+        for tab in group.tabs {
+            guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil else { continue }
+            if enabled {
+                if windows[window]?.isMinimized != true { await minimizeForFallback(window) }
+            } else if !minimizeFallback.contains(window), windows[window]?.isMinimized == true {
+                if await restoreFromMinimized(window) { restored = true }
+            }
+        }
+        // Restored windows come forward; put the selected tab back on top.
+        if restored, let active, focusedWindow == active {
+            do throws(WindowEngineError) { try await engine.focus(active) } catch {
+                report(error, window: active, action: "show \(subject(for: active))")
+            }
+            scheduleBarOrdering(for: groupID)
         }
         persist()
         refreshBars()
@@ -298,7 +334,10 @@ extension GroupCoordinator {
 
     /// Undoes group-specific window state and moves the window to `frame`.
     private func releaseWindow(_ window: WindowIdentifier, to frame: CGRect?) async {
-        if minimizeFallback.remove(window) != nil, windows[window]?.isMinimized == true {
+        // A window leaving a group is shown again, whether the fallback or the group's
+        // "minimize background tabs" setting (ADR-0012) minimized it.
+        minimizeFallback.remove(window)
+        if windows[window]?.isMinimized == true {
             _ = await restoreFromMinimized(window)
         }
         guard let frame, windows[window]?.isFullscreen != true, windows[window] != nil else { return }

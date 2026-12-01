@@ -1,0 +1,30 @@
+# ADR-0012: Background tabs and Mission Control
+
+- Status: accepted
+- Date: 2026-12-01
+- Changes `TandemCore` (`WindowGroup.minimizesInactiveTabs`, optional).
+
+## Context
+Owner screenshot: in Mission Control, grouped windows appear as separate windows and the tab bar as
+a loose strip; the owner wants grouped windows "all under TandemTabs". One combined thumbnail is
+impossible: Mission Control draws every real window, there is no public API to embed another
+process's window, and mirroring them would need Screen Recording, which TandemTabs does not use.
+Background tabs stay stacked behind the selected one (ADR-0004 occlusion), so they show in Mission
+Control.
+
+## Decision
+1. The tab bar panel is `.transient`, so Mission Control and Exposé hide it.
+2. A per-group setting, **Minimize Background Tabs** (the bar's context menu; the owner chose this
+   over a global switch). On: every background tab is minimized and only the selected one is on
+   screen; each switch plays the minimize/restore animation. Off (default): stacked, as before.
+   Stored as an optional `WindowGroup.minimizesInactiveTabs`; older state decodes as off.
+3. In stacked groups, a background tab left unselected for **5 minutes** is minimized (owner
+   request). Selecting it restores it. One sleeping task per background tab, cancelled on select,
+   so there is no polling and no idle CPU. Deliberately minimized tabs are not flagged as problems in
+   the bar.
+- Removing or detaching a tab always shows its window again.
+
+## Consequences
+- Quick switching stays instant; old background windows leave the screen and Mission Control.
+- Background tabs in the Dock after 5 minutes may surprise users who look for them there. A
+  setting for the delay can come with the Settings window.

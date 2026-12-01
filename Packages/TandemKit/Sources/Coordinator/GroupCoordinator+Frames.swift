@@ -121,7 +121,7 @@ extension GroupCoordinator {
             try await engine.setVisibility(.hidden, for: id, strategy: .minimize)
             windows[id]?.isMinimized = true
         } catch {
-            report(error, window: id, action: "minimize a window that does not fit the group")
+            report(error, window: id, action: "minimize a background tab")
         }
     }
 
@@ -257,6 +257,7 @@ extension GroupCoordinator {
             orderingTasks[id] = nil
             fillRestoreFrames[id] = nil
         }
+        updateBackgroundTimers()
         for group in workspace.groups {
             let bar = bars[group.id] ?? makeBar(for: group)
             bar.update(group: group, statuses: statuses(for: group))
@@ -311,6 +312,9 @@ extension GroupCoordinator {
         }
         intents.moveGroup = { [weak self] translation, ended in self?.moveGroup(groupID, by: translation, ended: ended) }
         intents.toggleFillScreen = { [weak self] in Task { await self?.toggleFillScreen(groupID) } }
+        intents.setMinimizesInactiveTabs = { [weak self] enabled in
+            Task { await self?.setMinimizesInactiveTabs(groupID, enabled) }
+        }
         bar.intents = intents
         bars[groupID] = bar
         return bar

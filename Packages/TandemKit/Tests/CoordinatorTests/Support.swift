@@ -93,6 +93,8 @@ final class Harness {
     private(set) var bars: [FakeTabBar] = []
     var coordinator: GroupCoordinator!
     var screen: CGRect?
+    /// Off by default so other tests never see background tabs minimize (ADR-0012).
+    let backgroundMinimizeDelay: Duration?
 
     static let frame = CGRect(x: 240, y: 180, width: 1100, height: 720)
     static let barHeight = TabBarGeometry.barHeight
@@ -102,8 +104,10 @@ final class Harness {
     init(
         windows: [WindowDescriptor] = FakeWindowEngine.mockWindows,
         directory: URL? = nil,
-        closeGrace: Duration = .milliseconds(150)
+        closeGrace: Duration = .milliseconds(150),
+        backgroundMinimizeDelay: Duration? = nil
     ) {
+        self.backgroundMinimizeDelay = backgroundMinimizeDelay
         engine = FakeWindowEngine(windows: windows)
         self.directory = directory ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("CoordinatorTests-\(UUID().uuidString)", isDirectory: true)
@@ -128,7 +132,8 @@ final class Harness {
                 try await Task.sleep(for: duration / 50)
             },
             closeGracePeriod: closeGrace,
-            saveDelay: .milliseconds(20)
+            saveDelay: .milliseconds(20),
+            backgroundMinimizeDelay: backgroundMinimizeDelay
         )
         return GroupCoordinator(engine: engine, store: store, environment: environment)
     }

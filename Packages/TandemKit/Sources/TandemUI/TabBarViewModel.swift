@@ -33,6 +33,8 @@ public struct TabBarIntents {
     public var moveGroup: @MainActor (_ translation: CGSize, _ ended: Bool) -> Void = { _, _ in }
     /// Fill the screen with the group, or restore its previous size (ADR-0010).
     public var toggleFillScreen: @MainActor () -> Void = {}
+    /// Turn "Minimize Background Tabs" on or off for this group (ADR-0012).
+    public var setMinimizesInactiveTabs: @MainActor (Bool) -> Void = { _ in }
 
     public init() {}
 }
@@ -63,6 +65,7 @@ public final class TabBarViewModel {
     public var groupID: WindowGroup.ID { group.id }
     public var groupName: String? { group.name }
     public var activeTabID: GroupTab.ID? { group.activeTabID }
+    public var minimizesInactiveTabs: Bool { group.minimizesInactiveTabs == true }
     public var tabs: [TabItem] { group.tabs.map { TabItem(tab: $0, status: statuses[$0.id] ?? .bound) } }
     /// The tab with the keyboard focus ring, when the bar is being navigated by keyboard.
     public private(set) var keyboardFocusedTabID: GroupTab.ID?
@@ -227,6 +230,12 @@ public final class TabBarViewModel {
 
     /// Dragging the bar background moves the group (the coordinator owns the move).
     public func toggleFillScreen() { intents.toggleFillScreen() }
+
+    public func toggleMinimizesInactiveTabs() {
+        let enabled = !minimizesInactiveTabs
+        group.minimizesInactiveTabs = enabled ? true : nil
+        intents.setMinimizesInactiveTabs(enabled)
+    }
 
     public func moveGroup(by translation: CGSize, ended: Bool) {
         intents.moveGroup(translation, ended)

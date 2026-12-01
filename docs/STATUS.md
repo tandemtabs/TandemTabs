@@ -173,3 +173,5 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - One combined thumbnail is impossible with public APIs (no embedding of foreign windows; mirroring needs Screen Recording, which we promise not to use).
 - Done: the bar panel is `.transient`, so Mission Control/Exposé hide it. Unit 294/294 ×3.
 - Open: owner decision on hiding inactive tabs from Mission Control (minimize-based option, trade-offs in the chat).
+- Owner chose a per-group setting. Done (ADR-0012): bar menu "Minimize Background Tabs" (per group, persisted, optional field); plus, at the owner's request, background tabs unselected for 5 minutes are minimized (one sleeping task per tab, no polling). Unit 303/303 ×3; integration 10/10.
+- Open: owner hands-on test of both.

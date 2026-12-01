@@ -26,6 +26,8 @@ public struct CoordinatorEnvironment {
     public var barHeight: CGFloat
     /// TandemTabs' own process: its windows are never offered in the window picker.
     public var ownProcessID: pid_t
+    /// ADR-0012: a background tab is minimized after this long unselected. nil disables it.
+    public var backgroundMinimizeDelay: Duration?
     /// The login session (ADR-0011), for window-number hints. nil disables them.
     public var sessionID: String?
 
@@ -42,7 +44,8 @@ public struct CoordinatorEnvironment {
         saveDelay: Duration = .milliseconds(500),
         barHeight: CGFloat = TabBarGeometry.barHeight,
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
-        sessionID: String? = LoginSession.current()
+        sessionID: String? = LoginSession.current(),
+        backgroundMinimizeDelay: Duration? = .seconds(300)
     ) {
         self.makeTabBar = makeTabBar
         self.ordering = ordering
@@ -54,6 +57,7 @@ public struct CoordinatorEnvironment {
         self.barHeight = barHeight
         self.ownProcessID = ownProcessID
         self.sessionID = sessionID
+        self.backgroundMinimizeDelay = backgroundMinimizeDelay
     }
 }
 
@@ -83,6 +87,10 @@ public final class GroupCoordinator {
     /// Members that would peek out of the group and therefore use the Minimize strategy while
     /// inactive (ADR-0004 fallback).
     public internal(set) var minimizeFallback: Set<WindowIdentifier> = []
+    /// Background tabs minimized after `backgroundMinimizeDelay` (ADR-0012). Their normal state.
+    public internal(set) var autoMinimized: Set<WindowIdentifier> = []
+    /// One sleeping task per background tab, cancelled when it is selected again.
+    var backgroundTimers: [WindowIdentifier: Task<Void, Never>] = [:]
     public internal(set) var isPermissionGranted = true
     /// Most recent notices, newest last (bounded).
     public internal(set) var notices: [CoordinatorNotice] = []
@@ -171,6 +179,8 @@ public final class GroupCoordinator {
         pendingRemovals.removeAll()
         for task in frameSyncTasks.values { task.cancel() }
         frameSyncTasks.removeAll()
+        for task in backgroundTimers.values { task.cancel() }
+        backgroundTimers.removeAll()
         for bar in bars.values { bar.close() }
         bars.removeAll()
     }
@@ -311,6 +321,11 @@ public final class GroupCoordinator {
             )
             if let id = boundWindow(of: tab.id), status == .bound || status == .minimized, hiddenNativeTabs.contains(id) {
                 status = .hiddenNativeTab
+            }
+            // ADR-0012: in a group that minimizes background tabs, that is their normal state.
+            if status == .minimized, tab.id != group.activeTabID, let id = boundWindow(of: tab.id),
+               !minimizeFallback.contains(id), group.minimizesInactiveTabs == true || autoMinimized.contains(id) {
+                status = .bound
             }
             if status != .bound { result[tab.id] = status }
         }

@@ -79,7 +79,7 @@ extension GroupCoordinator {
             if !descriptor.isMinimized, !descriptor.isFullscreen, previous?.isFullscreen == true || kind == .deminimized,
                let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID),
                let content = group.contentFrame, !FrameMath.approximatelyEqual(content, descriptor.frame),
-               !(minimizeFallback.contains(id) && group.activeTabID != tabID) {
+               !(minimizesWhenInactive(id) && group.activeTabID != tabID) {
                 await syncFrames(groupID: group.id, target: content)
             }
             refreshBars()
@@ -105,7 +105,7 @@ extension GroupCoordinator {
                windows[id]?.isFullscreen != true, !FrameMath.approximatelyEqual(content, frame) {
                 await syncFrames(groupID: group.id, target: content)
             }
-            if let previous, previous != id, minimizeFallback.contains(previous) {
+            if let previous, previous != id, minimizesWhenInactive(previous) {
                 await minimizeForFallback(previous)
             }
             persist()
@@ -120,6 +120,7 @@ extension GroupCoordinator {
         windows[id] = nil
         hiddenNativeTabs.remove(id)
         minimizeFallback.remove(id)
+        autoMinimized.remove(id)
         expectedFrames[id] = nil
         let wasFocused = focusedWindow == id
         if wasFocused { focusedWindow = nil }
@@ -177,6 +178,7 @@ extension GroupCoordinator {
             windows[id] = nil
             hiddenNativeTabs.remove(id)
             minimizeFallback.remove(id)
+            autoMinimized.remove(id)
             if focusedWindow == id { focusedWindow = nil }
         }
         closeRequested = closeRequested.filter { bindings[$0] != .disconnected }

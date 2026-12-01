@@ -168,6 +168,11 @@ struct TabStripView: View {
     @ViewBuilder
     private var groupMenuItems: some View {
         Button(model.isFilled ? "Restore Size" : "Fill Screen") { model.toggleFillScreen() }
+        Toggle("Minimize Background Tabs", isOn: Binding(
+            get: { model.minimizesInactiveTabs },
+            set: { if $0 != model.minimizesInactiveTabs { model.toggleMinimizesInactiveTabs() } }
+        ))
+        .help("Only the selected tab stays on screen and in Mission Control; switching plays the minimize animation")
         Button("Rename Group…") { Task { await model.requestRename() } }
         Button("Ungroup All") { model.ungroupAll() }
     }
