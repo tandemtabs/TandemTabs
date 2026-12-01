@@ -8,7 +8,11 @@ extension GroupCoordinator {
     /// Starts a timer for every background tab that needs one and cancels timers of tabs that
     /// became active or left their group. Idempotent; called from `refreshBars()`.
     func updateBackgroundTimers() {
-        guard let delay = environment.backgroundMinimizeDelay else { return }
+        guard let delay = backgroundMinimizeDelay else {
+            for task in backgroundTimers.values { task.cancel() }
+            backgroundTimers.removeAll()
+            return
+        }
         var wanted: Set<WindowIdentifier> = []
         for group in workspace.groups where group.minimizesInactiveTabs != true {
             let active = group.activeTabID.flatMap(boundWindow(of:))
@@ -40,7 +44,7 @@ extension GroupCoordinator {
     private func minimizeIfStillInBackground(_ id: WindowIdentifier) async {
         backgroundTimers[id] = nil
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID),
-              group.activeTabID != tabID, group.minimizesInactiveTabs != true,
+              backgroundMinimizeDelay != nil, group.activeTabID != tabID, group.minimizesInactiveTabs != true,
               let window = windows[id], !window.isMinimized, !window.isFullscreen
         else { return }
         autoMinimized.insert(id)

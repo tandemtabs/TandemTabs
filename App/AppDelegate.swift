@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 action: #selector(toggleFillScreen), keyEquivalent: "f")
         fill.keyEquivalentModifierMask = [.control, .option]
         fill.isEnabled = target != nil
+        menu.addItem(autoMinimizeItem())
         let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
         ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
         menu.autoenablesItems = false
@@ -140,6 +141,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func newGroup() {
         Task { await app.coordinator.createGroupFromFrontWindow() }
+    }
+
+    /// "Auto-Minimize Background Tabs": Off / 1 / 5 / 15 / 30 minutes (ADR-0012).
+    private func autoMinimizeItem() -> NSMenuItem {
+        let current = AppCoordinator.backgroundMinimizeMinutes
+        let item = NSMenuItem(title: "Auto-Minimize Background Tabs", action: nil, keyEquivalent: "")
+        item.toolTip = "Minimizes a background tab that has not been selected for this long."
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        let off = submenu.addItem(withTitle: "Off", action: #selector(setAutoMinimize(_:)), keyEquivalent: "")
+        off.tag = 0
+        off.target = self
+        off.state = current == nil ? .on : .off
+        submenu.addItem(.separator())
+        for minutes in AppCoordinator.backgroundMinimizeChoices {
+            let title = minutes == 1 ? "After 1 Minute" : "After \(minutes) Minutes"
+            let choice = submenu.addItem(withTitle: title, action: #selector(setAutoMinimize(_:)), keyEquivalent: "")
+            choice.tag = minutes
+            choice.target = self
+            choice.state = current == minutes ? .on : .off
+        }
+        item.submenu = submenu
+        return item
+    }
+
+    @objc private func setAutoMinimize(_ sender: NSMenuItem) {
+        app.setBackgroundMinimizeMinutes(sender.tag > 0 ? sender.tag : nil)
     }
 
     @objc private func toggleFillScreen() {

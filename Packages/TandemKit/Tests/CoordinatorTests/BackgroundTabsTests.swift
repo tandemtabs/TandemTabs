@@ -120,4 +120,29 @@ private typealias W = FakeWindowEngine
         await h.coordinator.setMinimizesInactiveTabs(groupID, true)
         #expect(h.coordinator.backgroundTimers.isEmpty)
     }
+
+    @Test func turningItOffCancelsTimersAndNothingIsMinimized() async throws {
+        let h = Harness(backgroundMinimizeDelay: .seconds(15)) // 300 ms real
+        defer { h.cleanUp() }
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        #expect(!h.coordinator.backgroundTimers.isEmpty)
+
+        h.coordinator.backgroundMinimizeDelay = nil
+        #expect(h.coordinator.backgroundTimers.isEmpty)
+        try await settle(.milliseconds(400))
+        #expect(await h.engine.visibility[W.terminal] != .hidden)
+    }
+
+    @Test func turningItOnLaterStartsTimersWithTheNewDelay() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        #expect(h.coordinator.backgroundTimers.isEmpty)
+
+        h.coordinator.backgroundMinimizeDelay = .milliseconds(500)
+        try await eventually { await h.engine.visibility[W.terminal] == .hidden }
+        #expect(await h.sleeps.requests.contains(.milliseconds(500)))
+    }
 }

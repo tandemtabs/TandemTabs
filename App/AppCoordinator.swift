@@ -27,6 +27,23 @@ final class AppCoordinator {
         onboarding = OnboardingWindowController(monitor: permission)
         let environment = CoordinatorEnvironment(screenFrame: { rect in Self.visibleScreenFrame(containing: rect) })
         coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
+        coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
+    }
+
+    // MARK: Auto-minimize background tabs (ADR-0012)
+
+    static let backgroundMinimizeKey = "TTBackgroundMinimizeMinutes"
+    static let backgroundMinimizeChoices = [1, 5, 15, 30]
+
+    /// The user's choice in minutes; nil = off. Defaults to 5 minutes.
+    static var backgroundMinimizeMinutes: Int? {
+        guard let stored = UserDefaults.standard.object(forKey: backgroundMinimizeKey) as? Int else { return 5 }
+        return stored > 0 ? stored : nil
+    }
+
+    func setBackgroundMinimizeMinutes(_ minutes: Int?) {
+        UserDefaults.standard.set(minutes ?? 0, forKey: Self.backgroundMinimizeKey)
+        coordinator.backgroundMinimizeDelay = minutes.map { .seconds($0 * 60) }
     }
 
     func start() {

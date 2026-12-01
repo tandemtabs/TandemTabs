@@ -26,5 +26,7 @@ Control.
 
 ## Consequences
 - Quick switching stays instant; old background windows leave the screen and Mission Control.
-- Background tabs in the Dock after 5 minutes may surprise users who look for them there. A
-  setting for the delay can come with the Settings window.
+- Both are optional: the per-group switch is off by default, and the auto-minimize delay is set
+  in the menu bar under "Auto-Minimize Background Tabs" (Off / 1 / 5 / 15 / 30 minutes; default 5;
+  stored in UserDefaults `TTBackgroundMinimizeMinutes`, 0 = off). Turning it off cancels all
+  timers at once.

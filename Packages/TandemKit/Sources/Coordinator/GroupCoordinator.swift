@@ -91,6 +91,16 @@ public final class GroupCoordinator {
     public internal(set) var autoMinimized: Set<WindowIdentifier> = []
     /// One sleeping task per background tab, cancelled when it is selected again.
     var backgroundTimers: [WindowIdentifier: Task<Void, Never>] = [:]
+    /// ADR-0012: how long a background tab waits before it is minimized; nil = never. Starts at
+    /// the environment's value; the app sets the user's choice. Changing it restarts the timers.
+    public var backgroundMinimizeDelay: Duration? {
+        didSet {
+            guard backgroundMinimizeDelay != oldValue else { return }
+            for task in backgroundTimers.values { task.cancel() }
+            backgroundTimers.removeAll()
+            refreshBars()
+        }
+    }
     public internal(set) var isPermissionGranted = true
     /// Most recent notices, newest last (bounded).
     public internal(set) var notices: [CoordinatorNotice] = []
@@ -146,6 +156,7 @@ public final class GroupCoordinator {
         self.store = store
         self.workspace = workspace
         self.environment = environment
+        backgroundMinimizeDelay = environment.backgroundMinimizeDelay
         resolver = WindowResolver(currentSession: environment.sessionID)
         if store != nil {
             saver = Debouncer<UInt64>(delay: environment.saveDelay) { [weak self] _ in
