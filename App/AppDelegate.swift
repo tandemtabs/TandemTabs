@@ -7,6 +7,8 @@ import TandemUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private lazy var app = AppCoordinator()
+    /// Target of the "Add Window to Group" submenu items; rebuilt each time the menu opens.
+    private var windowPicker: WindowPickerMenu?
     #if DEBUG
     private lazy var playground = UIPlaygroundController()
     #endif
@@ -60,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let newGroup = menu.addItem(withTitle: "New Group from Front Window", action: #selector(newGroup), keyEquivalent: "t")
         newGroup.keyEquivalentModifierMask = [.control, .option]
+        menu.addItem(addWindowItem())
         let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
         ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
         menu.autoenablesItems = false
@@ -94,6 +97,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             && item.action != #selector(NSApplication.terminate(_:)) {
             item.target = self
         }
+    }
+
+    /// "Add Window to Group…": the "+" picker for the most recent group (the ⌃⌥A target), as a
+    /// submenu. ⌃⌥A itself still adds the front window.
+    private func addWindowItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "Add Window to Group…", action: nil, keyEquivalent: "")
+        guard let groupID = app.coordinator.recentGroupID else {
+            item.isEnabled = false
+            item.toolTip = "Make a group first (⌃⌥T)."
+            windowPicker = nil
+            return item
+        }
+        let coordinator = app.coordinator
+        let picker = WindowPickerMenu { chosen in
+            Task { await coordinator.addWindowFromPicker(chosen.windowID, to: groupID) }
+        }
+        let submenu = NSMenu(title: item.title)
+        picker.populate(submenu, with: coordinator.windowPickerItems())
+        item.submenu = submenu
+        windowPicker = picker
+        return item
     }
 
     private static func symbol(for severity: CoordinatorNotice.Severity) -> String {
