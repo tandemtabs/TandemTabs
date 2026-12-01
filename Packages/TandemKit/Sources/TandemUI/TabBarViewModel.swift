@@ -31,6 +31,8 @@ public struct TabBarIntents {
     /// The bar background is being dragged: move the whole group. The translation is in points
     /// (top-left convention, +y = down) from where the drag started; `ended` is true on release.
     public var moveGroup: @MainActor (_ translation: CGSize, _ ended: Bool) -> Void = { _, _ in }
+    /// Fill the screen with the group, or restore its previous size (ADR-0010).
+    public var toggleFillScreen: @MainActor () -> Void = {}
 
     public init() {}
 }
@@ -74,6 +76,8 @@ public final class TabBarViewModel {
         }
     }
     public private(set) var drag: DragState?
+    /// The group fills the screen (set by the coordinator; drives the menu title).
+    public var isFilled = false
 
     @ObservationIgnored public var intents = TabBarIntents()
     /// Asks the user to confirm closing a real window. The controller installs an alert.
@@ -222,6 +226,8 @@ public final class TabBarViewModel {
     }
 
     /// Dragging the bar background moves the group (the coordinator owns the move).
+    public func toggleFillScreen() { intents.toggleFillScreen() }
+
     public func moveGroup(by translation: CGSize, ended: Bool) {
         intents.moveGroup(translation, ended)
     }

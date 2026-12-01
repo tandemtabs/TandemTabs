@@ -165,6 +165,7 @@ struct TabStripView: View {
 
     @ViewBuilder
     private var groupMenuItems: some View {
+        Button(model.isFilled ? "Restore Size" : "Fill Screen") { model.toggleFillScreen() }
         Button("Rename Group…") { Task { await model.requestRename() } }
         Button("Ungroup All") { model.ungroupAll() }
     }

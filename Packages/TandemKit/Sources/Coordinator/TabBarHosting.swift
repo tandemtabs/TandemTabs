@@ -20,10 +20,13 @@ public protocol TabBarHosting: AnyObject {
     /// Keeps the bar above every normal window while a tab switch is in flight (ADR-0005
     /// fallback), then returns it to the normal level.
     func setFloating(_ floating: Bool)
+    /// Whether the group currently fills the screen (ADR-0010), for the bar's menu.
+    func setFilled(_ filled: Bool)
 }
 
 public extension TabBarHosting {
     func setFloating(_ floating: Bool) {}
+    func setFilled(_ filled: Bool) {}
 }
 
 /// Orders a group's bar directly above a foreign window (ADR-0005). Separate from
@@ -90,6 +93,10 @@ public final class AppKitTabBarHost: TabBarHosting {
 
     /// The bar already floats whenever it is shown; nothing extra to do during switches.
     public func setFloating(_ floating: Bool) {}
+
+    public func setFilled(_ filled: Bool) {
+        if controller.viewModel.isFilled != filled { controller.viewModel.isFilled = filled }
+    }
 
     public func close() {
         controller.hide()

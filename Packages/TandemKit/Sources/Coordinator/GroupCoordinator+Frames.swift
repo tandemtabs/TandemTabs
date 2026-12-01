@@ -174,6 +174,7 @@ extension GroupCoordinator {
         let origin = barDragOrigins[groupID] ?? group.contentFrame
         guard let origin else { return }
         if ended { barDragOrigins[groupID] = nil } else { barDragOrigins[groupID] = origin }
+        fillRestoreFrames[groupID] = nil
         setGroupContentFrame(groupID, to: origin.offsetBy(dx: translation.width, dy: translation.height))
     }
 
@@ -189,7 +190,33 @@ extension GroupCoordinator {
               group.activeTabID == tabID, !descriptor.isMinimized, !descriptor.isFullscreen
         else { return }
         if let content = group.contentFrame, FrameMath.approximatelyEqual(content, descriptor.frame) { return }
+        fillRestoreFrames[group.id] = nil
         setGroupContentFrame(group.id, to: descriptor.frame)
+    }
+
+    // MARK: Fill Screen (ADR-0010)
+
+    public func isFilled(_ groupID: WindowGroup.ID) -> Bool { fillRestoreFrames[groupID] != nil }
+
+    /// Makes the group fill its screen (below the bar strip), or restores the size it had before.
+    /// Native fullscreen cannot hold windows from several apps in one Space, so this is the
+    /// group's "full screen". `groupID` nil means the group of the focused window.
+    public func toggleFillScreen(_ groupID: WindowGroup.ID? = nil) async {
+        guard let groupID = groupID ?? currentGroupID ?? mostRecentGroupID,
+              let content = workspace.group(withID: groupID)?.contentFrame
+        else {
+            post(.info, "Focus a window in a group to fill the screen with it.")
+            return
+        }
+        if let restore = fillRestoreFrames.removeValue(forKey: groupID) {
+            setGroupContentFrame(groupID, to: restore)
+        } else if let bounds = contentBounds(for: content) {
+            guard !FrameMath.approximatelyEqual(content, bounds) else { return }
+            fillRestoreFrames[groupID] = content
+            setGroupContentFrame(groupID, to: bounds)
+        }
+        await waitForFrameSync()
+        refreshBars()
     }
 
     // MARK: Tab bars
@@ -202,10 +229,12 @@ extension GroupCoordinator {
             bars[id] = nil
             orderingTasks[id]?.cancel()
             orderingTasks[id] = nil
+            fillRestoreFrames[id] = nil
         }
         for group in workspace.groups {
             let bar = bars[group.id] ?? makeBar(for: group)
             bar.update(group: group, statuses: statuses(for: group))
+            bar.setFilled(fillRestoreFrames[group.id] != nil)
             if shouldShowBar(for: group), let content = group.contentFrame {
                 bar.show(aboveContentFrame: content)
             } else {
@@ -255,6 +284,7 @@ extension GroupCoordinator {
             Task { await self.selectTab(active) }
         }
         intents.moveGroup = { [weak self] translation, ended in self?.moveGroup(groupID, by: translation, ended: ended) }
+        intents.toggleFillScreen = { [weak self] in Task { await self?.toggleFillScreen(groupID) } }
         bar.intents = intents
         bars[groupID] = bar
         return bar

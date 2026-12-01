@@ -63,6 +63,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let newGroup = menu.addItem(withTitle: "New Group from Front Window", action: #selector(newGroup), keyEquivalent: "t")
         newGroup.keyEquivalentModifierMask = [.control, .option]
         menu.addItem(addWindowItem())
+        let target = app.coordinator.currentGroupID
+        let filled = target.map(app.coordinator.isFilled) ?? false
+        let fill = menu.addItem(withTitle: filled ? "Restore Group Size" : "Fill Screen with Group",
+                                action: #selector(toggleFillScreen), keyEquivalent: "f")
+        fill.keyEquivalentModifierMask = [.control, .option]
+        fill.isEnabled = target != nil
         let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
         ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
         menu.autoenablesItems = false
@@ -134,6 +140,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func newGroup() {
         Task { await app.coordinator.createGroupFromFrontWindow() }
+    }
+
+    @objc private func toggleFillScreen() {
+        Task { await app.coordinator.toggleFillScreen() }
     }
 
     @objc private func ungroupAll() {

@@ -118,6 +118,9 @@ public final class GroupCoordinator {
     var pendingGroupFrames: [WindowGroup.ID: CGRect] = [:]
     var frameSyncTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
     var barDragOrigins: [WindowGroup.ID: CGRect] = [:]
+    /// Fill Screen (ADR-0010): the content frame each filled group had before, restored on toggle.
+    /// Runtime only; a manual move or resize ends the filled state.
+    var fillRestoreFrames: [WindowGroup.ID: CGRect] = [:]
     /// PIDs of recently focused or activated apps, most recent first (window picker order).
     var recentPIDs: [pid_t] = []
 

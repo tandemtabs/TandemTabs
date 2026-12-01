@@ -7,7 +7,7 @@ The auto-resume job reads this file to decide what to do next.
 - M0 workspace setup: **done** (lead)
 - M1 feasibility gate: **PASSED** 2026-11-30 (owner reviewed; E4 100/100 from the agent app; E5 visually clean)
 - M2 window engine + coordinator: **DONE** 2026-12-01 (owner hands-on test passed)
-- Next: "+" window picker (in progress), then M3 polish / M5 reliability
+- M3 container UI: **in progress** (Fill Screen done, needs owner test). Keep idle CPU ~0 and memory low on every change.
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -143,3 +143,9 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Done: the peek check counts only on-screen overhang (ADR-0004 revision); the engine retries a snap-back resize (undershoot, then target).
 - Tests: unit 282/282 ×3; integration 10/10. `memberThatWouldPeekOutGetsMinimizeFallback` was replaced by `offscreenOverhangIsNotMinimized`.
 - Owner re-test 2026-12-01: passed (no minimizing, windows sized correctly, no bar overlap, no click flicker).
+
+## 2026-12-01: M3 started; feat: Fill Screen (ADR-0010)
+- Baseline at idle: 0.0 % CPU, 18 MB physical footprint (`footprint`), 14 threads.
+- Done: Fill Screen toggle (⌃⌥F, bar menu, menu bar). Native fullscreen for a whole group is not possible with public APIs (ADR-0010).
+- Tests: unit 286/286 ×3 (new FillScreenTests: fill/restore, hotkey, bar drag ends the filled state, no-group notice).
+- Open: owner hands-on test; re-fill on screen changes (M5).
