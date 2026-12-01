@@ -148,4 +148,5 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Baseline at idle: 0.0 % CPU, 18 MB physical footprint (`footprint`), 14 threads.
 - Done: Fill Screen toggle (⌃⌥F, bar menu, menu bar). Native fullscreen for a whole group is not possible with public APIs (ADR-0010).
 - Tests: unit 286/286 ×3 (new FillScreenTests: fill/restore, hotkey, bar drag ends the filled state, no-group notice).
-- Open: owner hands-on test; re-fill on screen changes (M5).
+- Owner test 1: "no effect". The group already filled the screen, so the toggle did nothing. Fixed: an already-full group shrinks to 80 % centered (test alreadyFilledGroupShrinksThenFillsAgain). Unit 287/287 ×3.
+- Open: owner re-test; re-fill on screen changes (M5).

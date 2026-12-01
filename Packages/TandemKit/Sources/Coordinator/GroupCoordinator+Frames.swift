@@ -196,9 +196,17 @@ extension GroupCoordinator {
 
     // MARK: Fill Screen (ADR-0010)
 
-    public func isFilled(_ groupID: WindowGroup.ID) -> Bool { fillRestoreFrames[groupID] != nil }
+    /// True when the group fills its screen: toggled on, or already sized to the whole screen.
+    public func isFilled(_ groupID: WindowGroup.ID) -> Bool {
+        if fillRestoreFrames[groupID] != nil { return true }
+        guard let content = workspace.group(withID: groupID)?.contentFrame, let bounds = contentBounds(for: content)
+        else { return false }
+        return FrameMath.approximatelyEqual(content, bounds)
+    }
 
     /// Makes the group fill its screen (below the bar strip), or restores the size it had before.
+    /// A group that already fills the screen with no earlier size (made from a maximized window)
+    /// shrinks to 80 % of the screen, centered, like the Zoom button does.
     /// Native fullscreen cannot hold windows from several apps in one Space, so this is the
     /// group's "full screen". `groupID` nil means the group of the focused window.
     public func toggleFillScreen(_ groupID: WindowGroup.ID? = nil) async {
@@ -211,9 +219,13 @@ extension GroupCoordinator {
         if let restore = fillRestoreFrames.removeValue(forKey: groupID) {
             setGroupContentFrame(groupID, to: restore)
         } else if let bounds = contentBounds(for: content) {
-            guard !FrameMath.approximatelyEqual(content, bounds) else { return }
-            fillRestoreFrames[groupID] = content
-            setGroupContentFrame(groupID, to: bounds)
+            if FrameMath.approximatelyEqual(content, bounds) {
+                let size = CGSize(width: (bounds.width * 0.8).rounded(), height: (bounds.height * 0.8).rounded())
+                setGroupContentFrame(groupID, to: FrameMath.centered(size, in: bounds).integral)
+            } else {
+                fillRestoreFrames[groupID] = content
+                setGroupContentFrame(groupID, to: bounds)
+            }
         }
         await waitForFrameSync()
         refreshBars()
@@ -234,7 +246,7 @@ extension GroupCoordinator {
         for group in workspace.groups {
             let bar = bars[group.id] ?? makeBar(for: group)
             bar.update(group: group, statuses: statuses(for: group))
-            bar.setFilled(fillRestoreFrames[group.id] != nil)
+            bar.setFilled(isFilled(group.id))
             if shouldShowBar(for: group), let content = group.contentFrame {
                 bar.show(aboveContentFrame: content)
             } else {

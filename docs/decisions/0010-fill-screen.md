@@ -17,6 +17,8 @@ bar strip at the top, and every member follows. This uses public AX only.
 - Toggle: ⌃⌥F, the bar's context menu ("Fill Screen" / "Restore Size") and the menu bar item.
 - The size before filling is kept and restored on the next toggle. Dragging the bar or resizing
   the active window ends the filled state, the way a zoomed window behaves.
+- A group that already fills the screen with no earlier size (made from a maximized window)
+  shrinks to 80 % of the screen, centered, like the Zoom button (owner test 2026-12-01).
 - The state is runtime only; it is not persisted, so `TandemCore` does not change.
 - A member the user puts into native fullscreen keeps the current behaviour: the bar hides and the
   window rejoins the group frame when it leaves fullscreen.

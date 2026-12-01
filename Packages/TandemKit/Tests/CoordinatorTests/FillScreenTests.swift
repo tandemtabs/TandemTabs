@@ -52,7 +52,30 @@ private typealias W = FakeWindowEngine
         await h.coordinator.toggleFillScreen(groupID)
         h.coordinator.moveGroup(groupID, by: CGSize(width: 0, height: 40), ended: true)
         await h.coordinator.waitForFrameSync()
+        #expect(h.coordinator.fillRestoreFrames[groupID] == nil)
+    }
+
+    /// Owner test 2026-12-01: a group made from a maximized window already fills the screen;
+    /// the toggle must still do something (shrink it, centered) instead of nothing.
+    @Test func alreadyFilledGroupShrinksThenFillsAgain() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        h.screen = Self.screen
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        await h.coordinator.toggleFillScreen(groupID)
+        await h.coordinator.toggleFillScreen(groupID)   // restore to the original size
+        h.coordinator.setGroupContentFrame(groupID, to: Self.filled)  // "maximized" by hand
+        await h.coordinator.waitForFrameSync()
+        #expect(h.coordinator.isFilled(groupID))
+
+        await h.coordinator.toggleFillScreen(groupID)
+        let shrunk = try #require(h.coordinator.group(groupID)?.contentFrame)
+        #expect(shrunk.width < Self.filled.width && shrunk.height < Self.filled.height)
+        #expect(abs(shrunk.midX - Self.filled.midX) <= 1 && abs(shrunk.midY - Self.filled.midY) <= 1)
         #expect(!h.coordinator.isFilled(groupID))
+
+        await h.coordinator.toggleFillScreen(groupID)
+        #expect(h.coordinator.group(groupID)?.contentFrame == Self.filled)
     }
 
     @Test func withoutAGroupItExplains() async throws {
