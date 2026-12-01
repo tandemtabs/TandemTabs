@@ -1,0 +1,97 @@
+import AppKit
+import ApplicationServices
+import Coordinator
+import OSLog
+import Persistence
+import TandemCore
+import TandemUI
+
+/// Builds and wires the app: window engine, `GroupCoordinator`, persistence, hotkeys, the
+/// ordering triggers of ADR-0005, onboarding and notices.
+@MainActor
+final class AppCoordinator {
+    let coordinator: GroupCoordinator
+    let isEngineAvailable: Bool
+    private let hotkeys = CarbonHotkeyRegistrar()
+    private let permission: AccessibilityPermissionMonitor
+    private let onboarding: OnboardingWindowController
+    private var activationObserver: NSObjectProtocol?
+    private var mouseUpMonitor: Any?
+    private let log = Logger(subsystem: "io.github.tandemtabs.TandemTabs", category: "coordinator")
+    /// Called when a notice arrives, so the status item can refresh.
+    var onNoticesChanged: @MainActor () -> Void = {}
+
+    init(engine: any WindowManaging = makeWindowEngine()) {
+        isEngineAvailable = !(engine is UnavailableWindowEngine)
+        permission = AccessibilityPermissionMonitor()
+        onboarding = OnboardingWindowController(monitor: permission)
+        let environment = CoordinatorEnvironment(screenFrame: { rect in Self.visibleScreenFrame(containing: rect) })
+        coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
+    }
+
+    func start() {
+        let log = log
+        coordinator.onNotice = { [weak self] notice in
+            switch notice.severity {
+            case .info: log.info("\(notice.message, privacy: .public)")
+            case .warning: log.warning("\(notice.message, privacy: .public)")
+            case .error: log.error("\(notice.message, privacy: .public)")
+            }
+            self?.onNoticesChanged()
+        }
+        if !isEngineAvailable {
+            coordinator.post(.warning, "Window control is not available in this build yet (the window engine is still being built).")
+        }
+        if !permission.isTrusted { onboarding.show() }
+        permission.onChange = { [weak self] trusted in
+            guard trusted, let self else { return }
+            Task { await self.coordinator.reconcile() }
+        }
+
+        coordinator.installHotkeys(using: hotkeys)
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                if let pid { self?.coordinator.noteApplicationActivated(pid: pid) }
+            }
+        }
+        mouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            MainActor.assumeIsolated { self?.coordinator.noteMouseUp() }
+        }
+        Task { await coordinator.start() }
+    }
+
+    /// Saves pending state and releases system hooks. Called from `applicationShouldTerminate`.
+    func shutdown() async {
+        await coordinator.waitForFrameSync()
+        await coordinator.flush()
+        coordinator.stop()
+        hotkeys.unregisterAll()
+        if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
+        if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
+    }
+
+    func showOnboarding() { onboarding.show() }
+
+    var isTrusted: Bool { permission.isTrusted }
+
+    // MARK: Screens
+
+    /// The visible frame (global top-left coordinates) of the screen that holds most of `rect`.
+    static func visibleScreenFrame(containing rect: CGRect) -> CGRect? {
+        guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return nil }
+        func topLeft(_ frame: NSRect) -> CGRect {
+            CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
+        }
+        let best = NSScreen.screens.max { a, b in
+            area(topLeft(a.frame).intersection(rect)) < area(topLeft(b.frame).intersection(rect))
+        }
+        return best.map { topLeft($0.visibleFrame) }
+    }
+
+    private static func area(_ rect: CGRect) -> CGFloat {
+        rect.isNull ? 0 : rect.width * rect.height
+    }
+}
