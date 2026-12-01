@@ -59,8 +59,9 @@ NSWorkspace (launch/terminate/activate/wake/Space)   process-exit DispatchSource
 ### Behavior contract details
 - **Events.** `appeared` when a groupable window is first seen (discovery, `kAXWindowCreated` with retries at
   100/300/1000 ms because new windows report `AXUnknown` briefly, reconciliation, or as a focused window).
-  `disappeared` only when the element answers `kAXErrorInvalidUIElement` or the app terminates (then every
-  tracked window disappears **before** `appTerminated`). A tracked window missing from `AXWindows` with a valid
+  `disappeared` only when the element answers `kAXErrorInvalidUIElement`. When an app terminates the engine
+  emits **only** `appTerminated(pid)`, which stands for all of that app's windows (coordinator contract).
+  The first successful `discoverWindows()` is followed by `.focused(front window or nil)` (startup state). A tracked window missing from `AXWindows` with a valid
   element is a hidden native tab and stays tracked silently. `changed` for user/app changes only; engine-initiated
   frame and minimize changes are swallowed. `appUnresponsive` once per episode (first timeout).
 - **Reconciliation** (re-read + diff against the last descriptor) runs on discovery, app activation (plus focus

@@ -118,13 +118,12 @@ actor AppSession {
         }
     }
 
-    /// The app terminated: every tracked window disappears, then observation stops.
+    /// The app terminated: observation stops and tracked windows are dropped. No per-window
+    /// `disappeared` is emitted; the engine's `appTerminated(pid)` covers all of them (the
+    /// coordinator treats it as "every window of this pid is gone").
     func terminate() {
         guard !terminated else { return }
         terminated = true
-        for token in tracked.keys.sorted() {
-            sink.emit(.disappeared(identifier(token)))
-        }
         tracked.removeAll()
         shutdown()
     }

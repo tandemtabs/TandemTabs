@@ -328,6 +328,32 @@ final class Suppressor {
     }
 }
 
+@Suite struct InitialFocusAndTerminationTests {
+    @Test func initialFocusIsAlwaysReportedAndBecomesTheBaseline() {
+        let (_, continuation) = AsyncStream<WindowEvent>.makeStream()
+        let box = EventSinkTests.Box()
+        let sink = EventSink(continuation: continuation, tap: { box.append($0) })
+        let w = WindowIdentifier(pid: 10, token: 1)
+        sink.reportInitialFocus(nil)
+        sink.setActivePID(10)
+        sink.focusCandidate(pid: 10, window: nil)       // same as baseline: deduped
+        sink.focusCandidate(pid: 10, window: w)
+        sink.appTerminated(10)
+        sink.focusCandidate(pid: 10, window: w)         // pid no longer active
+        #expect(box.all == [.focused(nil), .focused(w)])
+    }
+
+    @Test func firstDiscoveryEmitsFocusedOnce() async throws {
+        let engine = AXWindowEngine(configuration: .init(appFilter: { _ in false }, isTrusted: { true }))
+        var events = engine.events.makeAsyncIterator()
+        #expect(try await engine.discoverWindows().isEmpty)
+        #expect(await events.next() == .focused(nil))
+        _ = try await engine.discoverWindows()
+        await engine.stop()
+        #expect(await events.next() == nil)             // no second initial focus
+    }
+}
+
 @Suite struct PermissionMonitoringTests {
     final class Flag: @unchecked Sendable {
         private let lock = NSLock()
