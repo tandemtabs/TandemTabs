@@ -12,6 +12,8 @@ struct TabStripView: View {
     @FocusState private var isFocused: Bool
     @State private var dragTranslation: CGSize = .zero
     @State private var dragStartIndex: Int?
+    /// Mouse location (AppKit screen coordinates) where a drag of the bar background started.
+    @State private var groupDragStart: CGPoint?
 
     /// How far (vertically) a tab must be pulled out of the bar before release detaches it.
     static let detachDistance: CGFloat = TabBarGeometry.barHeight * 1.4
@@ -34,6 +36,8 @@ struct TabStripView: View {
             }
             .padding(.horizontal, Self.horizontalPadding)
             .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(groupDragGesture)
         }
         .frame(minHeight: TabBarGeometry.barHeight, maxHeight: TabBarGeometry.barHeight)
         .background(barBackground)
@@ -196,6 +200,24 @@ struct TabStripView: View {
             }
     }
 
+    /// Dragging the empty bar background moves the whole group. Uses the global mouse location,
+    /// because the panel itself moves while dragging.
+    private var groupDragGesture: some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .onChanged { _ in
+                let location = NSEvent.mouseLocation
+                let start = groupDragStart ?? location
+                if groupDragStart == nil { groupDragStart = location }
+                model.moveGroup(by: CGSize(width: location.x - start.x, height: start.y - location.y), ended: false)
+            }
+            .onEnded { _ in
+                let location = NSEvent.mouseLocation
+                let start = groupDragStart ?? location
+                groupDragStart = nil
+                model.moveGroup(by: CGSize(width: location.x - start.x, height: start.y - location.y), ended: true)
+            }
+    }
+
     // MARK: Keyboard
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
@@ -300,7 +322,8 @@ private struct TabCell: View {
         } else if let symbol = item.status.symbolName {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(item.status == .disconnected || item.status == .minimized ? Color.secondary : Color.orange)
+                .foregroundStyle(item.status == .disconnected || item.status == .minimized || item.status == .hiddenNativeTab
+                    ? Color.secondary : Color.orange)
         }
     }
 

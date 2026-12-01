@@ -7,7 +7,10 @@ let package = Package(
     products: [
         .library(
             name: "TandemKit",
-            targets: ["TandemCore", "PrivateBridge", "WindowEngine", "Persistence", "GroupManager", "TandemUI"]
+            targets: [
+                "TandemCore", "PrivateBridge", "WindowEngine", "Persistence", "GroupManager", "TandemUI",
+                "Coordinator",
+            ]
         ),
         .library(name: "TandemTesting", targets: ["TandemTesting"]),
     ],
@@ -20,6 +23,8 @@ let package = Package(
         .target(name: "Persistence", dependencies: ["TandemCore"]),
         .target(name: "GroupManager", dependencies: ["TandemCore", "Persistence"]),
         .target(name: "TandemUI", dependencies: ["TandemCore", "GroupManager"]),
+        // GroupCoordinator: the single consumer of engine events; wires groups, persistence and tab bars.
+        .target(name: "Coordinator", dependencies: ["TandemCore", "GroupManager", "Persistence", "TandemUI"]),
         .target(name: "TandemTesting", dependencies: ["TandemCore"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
         .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemCore", "TandemTesting"]),
@@ -31,5 +36,9 @@ let package = Package(
         .testTarget(name: "WindowEngineTests", dependencies: ["WindowEngine", "PrivateBridge", "TandemCore"]),
         .testTarget(name: "TandemTestingTests", dependencies: ["TandemTesting"]),
         .testTarget(name: "TandemUITests", dependencies: ["TandemUI", "TandemTesting"]),
+        .testTarget(
+            name: "CoordinatorTests",
+            dependencies: ["Coordinator", "GroupManager", "Persistence", "TandemUI", "TandemCore", "TandemTesting"]
+        ),
     ]
 )

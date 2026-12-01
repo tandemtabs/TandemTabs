@@ -1,0 +1,99 @@
+import AppKit
+import CoreGraphics
+import TandemCore
+import TandemUI
+
+/// One group's tab bar as the coordinator sees it. The AppKit implementation wraps a
+/// `TabBarController`; tests use a recording fake.
+@MainActor
+public protocol TabBarHosting: AnyObject {
+    /// Intents raised by the bar. The coordinator installs them right after creating the bar.
+    var intents: TabBarIntents { get set }
+    var isShown: Bool { get }
+    /// Pushes the authoritative group and per-tab statuses to the bar.
+    func update(group: WindowGroup, statuses: [GroupTab.ID: TabStatus])
+    /// Positions the bar directly above `contentFrame` (global top-left) and shows it if hidden.
+    func show(aboveContentFrame contentFrame: CGRect)
+    func hide()
+    /// The group is gone; release the bar.
+    func close()
+}
+
+/// Orders a group's bar directly above a foreign window (ADR-0005). Separate from
+/// `TabBarHosting` so the ordering call and its retry schedule are testable.
+@MainActor
+public protocol TabBarOrdering {
+    func orderBar(_ bar: any TabBarHosting, above window: WindowIdentifier)
+}
+
+// MARK: - AppKit implementation
+
+/// The real tab bar: a `TabBarController` (non-activating `TabBarPanel` + SwiftUI strip).
+@MainActor
+public final class AppKitTabBarHost: TabBarHosting {
+    public let controller: TabBarController
+    private let primaryScreenHeight: @MainActor () -> CGFloat
+
+    public init(
+        group: WindowGroup,
+        primaryScreenHeight: @escaping @MainActor () -> CGFloat = { NSScreen.screens.first?.frame.maxY ?? 0 }
+    ) {
+        controller = TabBarController(viewModel: TabBarViewModel(group: group))
+        self.primaryScreenHeight = primaryScreenHeight
+    }
+
+    public var panel: TabBarPanel { controller.panel }
+
+    public var intents: TabBarIntents {
+        get { controller.viewModel.intents }
+        set {
+            // Keep the controller's keyboard-navigation hook (it resigns the panel's key status).
+            let controllerEnd = controller.viewModel.intents.endKeyboardNavigation
+            var updated = newValue
+            let coordinatorEnd = newValue.endKeyboardNavigation
+            updated.endKeyboardNavigation = {
+                controllerEnd()
+                coordinatorEnd()
+            }
+            controller.viewModel.intents = updated
+        }
+    }
+
+    public var isShown: Bool { panel.isVisible }
+
+    public func update(group: WindowGroup, statuses: [GroupTab.ID: TabStatus]) {
+        controller.viewModel.apply(group: group, statuses: statuses)
+    }
+
+    public func show(aboveContentFrame contentFrame: CGRect) {
+        let frame = TabBarGeometry.panelFrame(forContentFrame: contentFrame, primaryScreenHeight: primaryScreenHeight())
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        if !panel.isVisible { panel.orderFront(nil) }
+    }
+
+    public func hide() {
+        if panel.isVisible { controller.hide() }
+    }
+
+    public func close() {
+        controller.hide()
+        panel.close()
+    }
+}
+
+/// Orders the panel above the window by its CGWindowID (`order(.above, relativeTo:)`, E6).
+/// Without a CGWindowID (PrivateBridge disabled) it falls back to `orderFront`, which is
+/// acceptable because the bar is only shown while a member of its group is frontmost.
+@MainActor
+public struct AppKitTabBarOrdering: TabBarOrdering {
+    public init() {}
+
+    public func orderBar(_ bar: any TabBarHosting, above window: WindowIdentifier) {
+        guard let host = bar as? AppKitTabBarHost, host.panel.isVisible else { return }
+        if let windowNumber = window.cgWindowID {
+            host.panel.order(.above, relativeTo: Int(windowNumber))
+        } else {
+            host.panel.orderFront(nil)
+        }
+    }
+}

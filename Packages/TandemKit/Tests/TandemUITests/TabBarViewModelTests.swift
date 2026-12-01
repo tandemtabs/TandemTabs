@@ -17,6 +17,7 @@ final class IntentRecorder {
         case rename(String?)
         case addTab
         case endKeyboardNavigation
+        case moveGroup(CGSize, Bool)
     }
 
     var events: [Event] = []
@@ -31,6 +32,7 @@ final class IntentRecorder {
         model.intents.rename = { [unowned self] in events.append(.rename($0)) }
         model.intents.addTab = { [unowned self] in events.append(.addTab) }
         model.intents.endKeyboardNavigation = { [unowned self] in events.append(.endKeyboardNavigation) }
+        model.intents.moveGroup = { [unowned self] in events.append(.moveGroup($0, $1)) }
     }
 }
 
@@ -55,6 +57,20 @@ func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> 
         group = makeGroup()
         model = TabBarViewModel(group: group)
         recorder.install(on: model)
+    }
+
+    // MARK: Group move
+
+    @Test func backgroundDragReportsMoveGroup() {
+        model.moveGroup(by: CGSize(width: 12, height: -4), ended: false)
+        model.moveGroup(by: CGSize(width: 20, height: 3), ended: true)
+        #expect(recorder.events == [.moveGroup(CGSize(width: 12, height: -4), false), .moveGroup(CGSize(width: 20, height: 3), true)])
+    }
+
+    @Test func hiddenNativeTabStatusIsDimmed() {
+        #expect(TabStatus.hiddenNativeTab.isDimmed)
+        #expect(TabStatus.hiddenNativeTab.needsIndicator)
+        #expect(TabStatus.hiddenNativeTab.localizedDescription != nil)
     }
 
     // MARK: Apply
