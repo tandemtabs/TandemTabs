@@ -363,6 +363,26 @@ private typealias W = FakeWindowEngine
         #expect(second.coordinator.boundWindow(of: tabB)?.cgWindowID == 6357)
     }
 
+    /// Performance: window titles change constantly; they are saved with the next real save or on
+    /// quit, never with a disk write of their own.
+    @Test func titleChangesDoNotWriteStateOnTheirOwn() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        _ = try await h.startWithGroup(front: W.terminal)
+        await h.coordinator.flush()
+        let url = h.store.fileURL
+        try await settle(.milliseconds(100))
+        let before = try Data(contentsOf: url)
+        try await settle(.milliseconds(100))
+        #expect(try Data(contentsOf: url) == before, "quiet baseline")
+        for index in 0..<20 { await h.engine.simulateTitleChange(W.terminal, to: "build \(index)") }
+        try await eventually { h.coordinator.group(h.coordinator.workspace.groups[0].id)?.tabs.first?.reference.lastKnownTitle == "build 19" }
+        try await settle(.milliseconds(100)) // > saveDelay (20 ms)
+        #expect(try Data(contentsOf: url) == before)
+        await h.coordinator.flush()
+        #expect(try String(contentsOf: url, encoding: .utf8).contains("build 19"))
+    }
+
     @Test func savesAreDebouncedAndFlushedOnQuit() async throws {
         let h = Harness()
         defer { h.cleanUp() }

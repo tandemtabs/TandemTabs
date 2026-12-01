@@ -232,6 +232,13 @@ public final class GroupCoordinator {
     }
 
     /// Marks the workspace dirty and schedules a debounced save.
+    /// A change worth saving but not worth a disk write of its own (window titles change
+    /// constantly in terminals and browsers). Written with the next real save or on quit.
+    func markDirty() {
+        guard store != nil, !persistenceBlocked else { return }
+        isDirty = true
+    }
+
     func persist() {
         onChange()
         guard let saver, !persistenceBlocked else { return }

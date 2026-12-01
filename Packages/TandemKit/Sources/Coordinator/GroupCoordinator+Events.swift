@@ -70,7 +70,7 @@ extension GroupCoordinator {
         case .moved, .resized:
             handleUserFrameChange(descriptor)
         case .titleChanged:
-            persist()
+            markDirty()
             refreshBars()
         case .minimized:
             refreshBars()

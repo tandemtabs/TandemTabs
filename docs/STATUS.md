@@ -176,3 +176,11 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Owner chose a per-group setting. Done (ADR-0012): bar menu "Minimize Background Tabs" (per group, persisted, optional field); plus, at the owner's request, background tabs unselected for 5 minutes are minimized (one sleeping task per tab, no polling). Unit 303/303 ×3; integration 10/10.
 - Open: owner hands-on test of both.
 - Owner: both must be optional. Done: menu bar "Auto-Minimize Background Tabs" submenu (Off / 1 / 5 / 15 / 30 min, default 5, remembered); the per-group switch was already opt-in. Unit 305/305 ×3.
+
+## 2026-12-01: perf: CPU and memory pass (owner: "optimize memory and CPU to the max")
+- Audit: no polling outside the missing-permission and onboarding windows; engine does one AX read per notification and drops echoes; per-tab background timers sleep.
+- Done:
+  - Bars: an unchanged state push no longer invalidates SwiftUI (every engine event used to redraw every bar).
+  - Window title changes no longer schedule their own state.json write; they ride along with the next real save or the quit flush.
+  - App icons are cached as one 32 px bitmap (16 pt @2x) instead of the full icns (up to 1024 px); the fallback icon is computed once.
+- Tests: unit 308/308 ×3 (PerformanceGuardTests, titleChangesDoNotWriteStateOnTheirOwn); integration 10/10.

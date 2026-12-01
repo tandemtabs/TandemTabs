@@ -107,6 +107,9 @@ public final class TabBarViewModel {
         if group.activeTabID.map({ id in !group.tabs.contains { $0.id == id } }) ?? true {
             group.activeTabID = group.tabs.first?.id
         }
+        // The coordinator pushes state on every engine event; an unchanged push must not
+        // invalidate the SwiftUI strip (performance: most events change nothing in the bar).
+        if group == self.group, statuses == self.statuses { return }
         self.group = group
         self.statuses = statuses
         if let focused = keyboardFocusedTabID, !contains(focused) {
