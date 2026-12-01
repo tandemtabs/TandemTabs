@@ -331,6 +331,38 @@ private typealias W = FakeWindowEngine
         #expect(frames.allSatisfy { $0 == Harness.content })
     }
 
+    /// Owner test 2026-12-01 (ADR-0011): two Terminal windows with the same title and frame, in
+    /// different groups, must come back in the right groups when only TandemTabs restarts.
+    @Test func identicalWindowsRebindByWindowNumberAfterRestart() async throws {
+        let frame = CGRect(x: 0, y: 25, width: 1440, height: 799)
+        func terminal(_ token: UInt64, cg: UInt32) -> WindowDescriptor {
+            WindowDescriptor(id: WindowIdentifier(pid: 84083, token: token, cgWindowID: cg),
+                             bundleIdentifier: "com.apple.Terminal", appName: "Terminal",
+                             title: "omarahmed — -zsh — 204×52", frame: frame)
+        }
+        let finder = WindowDescriptor(id: WindowIdentifier(pid: 300, token: 3, cgWindowID: 77),
+                                      bundleIdentifier: "com.apple.finder", appName: "Finder",
+                                      title: "Downloads", frame: frame)
+        let first = Harness(windows: [terminal(1, cg: 5646), terminal(2, cg: 6357), finder])
+        await first.start()
+        try await first.userFocus(terminal(1, cg: 5646).id)
+        let groupA = try #require(await first.coordinator.createGroupFromFrontWindow())
+        try await first.userFocus(finder.id)
+        let groupB = try #require(await first.coordinator.createGroupFromFrontWindow())
+        _ = try #require(await first.coordinator.addWindow(terminal(2, cg: 6357).id, to: groupB))
+        await first.coordinator.flush()
+        first.coordinator.stop()
+
+        // Restart TandemTabs only: same windows (same numbers), new tokens, listed in reverse.
+        let second = Harness(windows: [finder, terminal(12, cg: 6357), terminal(11, cg: 5646)], directory: first.directory)
+        defer { second.cleanUp() }
+        await second.start()
+        let tabA = try #require(second.coordinator.group(groupA)?.tabs.first?.id)
+        let tabB = try #require(second.coordinator.group(groupB)?.tabs.last?.id)
+        #expect(second.coordinator.boundWindow(of: tabA)?.cgWindowID == 5646)
+        #expect(second.coordinator.boundWindow(of: tabB)?.cgWindowID == 6357)
+    }
+
     @Test func savesAreDebouncedAndFlushedOnQuit() async throws {
         let h = Harness()
         defer { h.cleanUp() }

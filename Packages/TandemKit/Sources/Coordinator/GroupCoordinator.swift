@@ -26,6 +26,8 @@ public struct CoordinatorEnvironment {
     public var barHeight: CGFloat
     /// TandemTabs' own process: its windows are never offered in the window picker.
     public var ownProcessID: pid_t
+    /// The login session (ADR-0011), for window-number hints. nil disables them.
+    public var sessionID: String?
 
     public static let defaultOrderingSchedule: [Duration] = [.zero, .milliseconds(50), .milliseconds(150), .milliseconds(300)]
 
@@ -39,7 +41,8 @@ public struct CoordinatorEnvironment {
         closeGracePeriod: Duration = .milliseconds(750),
         saveDelay: Duration = .milliseconds(500),
         barHeight: CGFloat = TabBarGeometry.barHeight,
-        ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier
+        ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
+        sessionID: String? = LoginSession.current()
     ) {
         self.makeTabBar = makeTabBar
         self.ordering = ordering
@@ -50,6 +53,7 @@ public struct CoordinatorEnvironment {
         self.saveDelay = saveDelay
         self.barHeight = barHeight
         self.ownProcessID = ownProcessID
+        self.sessionID = sessionID
     }
 }
 
@@ -94,7 +98,7 @@ public final class GroupCoordinator {
     public let engine: any WindowManaging
     let environment: CoordinatorEnvironment
     private let store: JSONStateStore?
-    let resolver = WindowResolver()
+    let resolver: WindowResolver
     private var saver: Debouncer<UInt64>?
     private var saveGeneration: UInt64 = 0
     private var isDirty = false
@@ -134,6 +138,7 @@ public final class GroupCoordinator {
         self.store = store
         self.workspace = workspace
         self.environment = environment
+        resolver = WindowResolver(currentSession: environment.sessionID)
         if store != nil {
             saver = Debouncer<UInt64>(delay: environment.saveDelay) { [weak self] _ in
                 await self?.saveNow()

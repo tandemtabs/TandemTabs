@@ -148,8 +148,15 @@ extension GroupCoordinator {
             lastKnownTitle: descriptor.title,
             lastKnownFrame: descriptor.frame,
             subrole: descriptor.subrole,
-            windowIndexHint: descriptor.windowIndex
+            windowIndexHint: descriptor.windowIndex,
+            sessionWindowHint: sessionWindowHint(for: descriptor.id)
         )
+    }
+
+    /// ADR-0011: the window number tagged with the login session, when both are known.
+    func sessionWindowHint(for id: WindowIdentifier) -> SessionWindowHint? {
+        guard let number = id.cgWindowID, let session = environment.sessionID else { return nil }
+        return SessionWindowHint(windowNumber: number, session: session)
     }
 
     // MARK: Select

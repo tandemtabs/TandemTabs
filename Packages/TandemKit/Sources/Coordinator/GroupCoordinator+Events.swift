@@ -195,6 +195,7 @@ extension GroupCoordinator {
         if !descriptor.isMinimized, !descriptor.isFullscreen { reference.lastKnownFrame = descriptor.frame }
         reference.subrole = descriptor.subrole ?? reference.subrole
         reference.windowIndexHint = descriptor.windowIndex ?? reference.windowIndexHint
+        reference.sessionWindowHint = sessionWindowHint(for: descriptor.id) ?? reference.sessionWindowHint
         workspace.groups[loc.groupIndex].tabs[loc.tabIndex].reference = reference
     }
 

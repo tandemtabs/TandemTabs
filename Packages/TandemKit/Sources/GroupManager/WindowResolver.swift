@@ -86,6 +86,8 @@ public enum ResolutionOutcome: Sendable, Equatable {
 /// - candidate frame covers ≥ 80% of `lastKnownFrame` +2
 /// - same subrole +1
 /// - same `windowIndexHint` +1
+/// - same window number in the same login session (ADR-0011) +8: identical windows (same app,
+///   title and frame, e.g. two Terminal windows) are told apart when only TandemTabs restarted
 ///
 /// A tab binds to its best window when that score is ≥ 4 and leads its
 /// runner-up by ≥ 2. Assignment is global and greedy: the highest-scoring
@@ -100,15 +102,19 @@ public struct WindowResolver: Sendable {
     public static let framePoints = 2
     public static let subrolePoints = 1
     public static let indexPoints = 1
+    public static let sessionWindowPoints = 8
 
     public var minimumScore: Int
     public var minimumLead: Int
     public var minimumOverlap: Double
+    /// The current login session (ADR-0011); hints from other sessions score nothing.
+    public var currentSession: String?
 
-    public init(minimumScore: Int = 4, minimumLead: Int = 2, minimumOverlap: Double = 0.8) {
+    public init(minimumScore: Int = 4, minimumLead: Int = 2, minimumOverlap: Double = 0.8, currentSession: String? = nil) {
         self.minimumScore = minimumScore
         self.minimumLead = minimumLead
         self.minimumOverlap = minimumOverlap
+        self.currentSession = currentSession
     }
 
     // MARK: Scoring
@@ -130,6 +136,10 @@ public struct WindowResolver: Sendable {
         }
         if let hint = reference.windowIndexHint, hint == candidate.index {
             score += Self.indexPoints
+        }
+        if let hint = reference.sessionWindowHint, let session = currentSession, hint.session == session,
+           let number = candidate.id.cgWindowID, number == hint.windowNumber {
+            score += Self.sessionWindowPoints
         }
         return score
     }

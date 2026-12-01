@@ -160,3 +160,10 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - VoiceOver pass (AX tree dump of the live bar): every tab is a labelled button ("App, Title"), value "Tab n of N", hint, and actions Detach / Remove / Move Left/Right / Close Window…; the "+" button is labelled.
 - Fixed: the panel exposed subrole AXSystemDialog (VoiceOver says "system dialog"); now AXWindow/AXFloatingWindow. The active tab now says "selected" in its value (the SwiftUI trait is not reliably exposed).
 - Open: owner listen-through with VoiceOver (optional).
+
+## 2026-12-01: M4 restart check; fix: identical windows rebind correctly (ADR-0011)
+- Owner restart test: both groups restored with tabs in order; "terminals have issues".
+- Cause: two Terminal windows with the same title and frame, one in each group, so the saved references were identical and the resolver (correctly) left both ambiguous.
+- Done: session-scoped window-number hint in WindowReference (TandemCore change, ADR-0011); resolver +8 for a same-session number match.
+- Tests: unit 294/294 ×3 (SessionWindowHintTests, identicalWindowsRebindByWindowNumberAfterRestart); integration 10/10.
+- Open: the current state.json has no hints yet. Pick the right Terminal window once per tab; from then on restarts keep them apart. Owner re-test of the restart.

@@ -56,6 +56,20 @@ public struct GroupTab: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+/// ADR-0011: the window server's number for the window at save time, tagged with the login
+/// session it belongs to. It identifies the window exactly when TandemTabs restarts while the app
+/// keeps running, and is ignored in any other session (window numbers restart after a logout or
+/// reboot). It is a hint, never a handle: nothing is ever addressed through it.
+public struct SessionWindowHint: Codable, Sendable, Equatable {
+    public var windowNumber: UInt32
+    public var session: String
+
+    public init(windowNumber: UInt32, session: String) {
+        self.windowNumber = windowNumber
+        self.session = session
+    }
+}
+
 /// Enough metadata to try to find the same window again after a restart or app relaunch.
 public struct WindowReference: Codable, Sendable, Equatable {
     public var bundleIdentifier: String
@@ -65,6 +79,8 @@ public struct WindowReference: Codable, Sendable, Equatable {
     public var subrole: String?
     /// The window's index in the app's window list at save time.
     public var windowIndexHint: Int?
+    /// ADR-0011. Optional: older state files decode with nil.
+    public var sessionWindowHint: SessionWindowHint?
 
     public init(
         bundleIdentifier: String,
@@ -72,7 +88,8 @@ public struct WindowReference: Codable, Sendable, Equatable {
         lastKnownTitle: String,
         lastKnownFrame: CGRect? = nil,
         subrole: String? = nil,
-        windowIndexHint: Int? = nil
+        windowIndexHint: Int? = nil,
+        sessionWindowHint: SessionWindowHint? = nil
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.appDisplayName = appDisplayName
@@ -80,6 +97,7 @@ public struct WindowReference: Codable, Sendable, Equatable {
         self.lastKnownFrame = lastKnownFrame
         self.subrole = subrole
         self.windowIndexHint = windowIndexHint
+        self.sessionWindowHint = sessionWindowHint
     }
 }
 
