@@ -14,6 +14,9 @@ public enum TabStatus: Sendable, Equatable {
     case minimized
     /// The window is in native fullscreen, which a group cannot contain.
     case fullscreenUnsupported
+    /// The window is a background tab of the app's own native tabs (ADR-0009). Shown dimmed;
+    /// selecting the tab asks the app to show it.
+    case hiddenNativeTab
 
     /// Combines the binding with live window facts. Priority: no window > unresponsive >
     /// fullscreen > minimized > bound.
@@ -41,7 +44,7 @@ public enum TabStatus: Sendable, Equatable {
     /// True when the tab is drawn dimmed (no usable live window, or the window is minimized).
     public var isDimmed: Bool {
         switch self {
-        case .disconnected, .searching, .ambiguous, .minimized: true
+        case .disconnected, .searching, .ambiguous, .minimized, .hiddenNativeTab: true
         case .bound, .unresponsive, .fullscreenUnsupported: false
         }
     }
@@ -55,6 +58,7 @@ public enum TabStatus: Sendable, Equatable {
         case .unresponsive: "hourglass"
         case .minimized: "arrow.down.right.and.arrow.up.left"
         case .fullscreenUnsupported: "arrow.up.left.and.arrow.down.right"
+        case .hiddenNativeTab: "square.on.square"
         }
     }
 
@@ -68,6 +72,7 @@ public enum TabStatus: Sendable, Equatable {
         case .unresponsive: "App not responding"
         case .minimized: "Minimized: select to restore"
         case .fullscreenUnsupported: "Full screen: not supported in a group"
+        case .hiddenNativeTab: "Hidden behind another tab in its app: select to show"
         }
     }
 }
