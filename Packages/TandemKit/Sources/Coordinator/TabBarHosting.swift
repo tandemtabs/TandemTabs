@@ -17,6 +17,13 @@ public protocol TabBarHosting: AnyObject {
     func hide()
     /// The group is gone; release the bar.
     func close()
+    /// Keeps the bar above every normal window while a tab switch is in flight (ADR-0005
+    /// fallback), then returns it to the normal level.
+    func setFloating(_ floating: Bool)
+}
+
+public extension TabBarHosting {
+    func setFloating(_ floating: Bool) {}
 }
 
 /// Orders a group's bar directly above a foreign window (ADR-0005). Separate from
@@ -73,6 +80,11 @@ public final class AppKitTabBarHost: TabBarHosting {
 
     public func hide() {
         if panel.isVisible { controller.hide() }
+    }
+
+    public func setFloating(_ floating: Bool) {
+        let level: NSWindow.Level = floating ? .floating : .normal
+        if panel.level != level { panel.level = level }
     }
 
     public func close() {

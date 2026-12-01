@@ -172,8 +172,9 @@ extension GroupCoordinator {
             return
         }
 
+        beginSwitch(groupID)
         if windows[window]?.isMinimized == true {
-            guard await restoreFromMinimized(window) else { refreshBars(); return }
+            guard await restoreFromMinimized(window) else { endSwitch(groupID); return }
         }
         let isFullscreen = windows[window]?.isFullscreen == true
         if isFullscreen {
@@ -186,7 +187,7 @@ extension GroupCoordinator {
             try await engine.focus(window)
         } catch {
             report(error, window: window, action: "show \(subject(for: window))")
-            refreshBars()
+            endSwitch(groupID)
             return
         }
         unresponsivePIDs.remove(window.pid)

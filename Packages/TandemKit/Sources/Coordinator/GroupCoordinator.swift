@@ -99,6 +99,9 @@ public final class GroupCoordinator {
     var bars: [WindowGroup.ID: any TabBarHosting] = [:]
     var eventsTask: Task<Void, Never>?
     var orderingTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
+    /// Groups whose tab switch is in flight. Their bar stays shown and floating until the switch
+    /// settles, so the transient "no focused window" between apps doesn't hide/re-show it (flicker).
+    var switchingGroups: Set<WindowGroup.ID> = []
     /// Tabs whose window disappeared, waiting `closeGracePeriod` before removal.
     var pendingRemovals: [GroupTab.ID: (pid: pid_t, task: Task<Void, Never>)] = [:]
     /// Tabs whose window we asked the engine to close: removed as soon as it disappears.
