@@ -302,6 +302,8 @@ private typealias W = FakeWindowEngine
         #expect(await h.engine.calls(of: .close).count == 2)
         try await eventually { h.coordinator.group(groupID)?.tabs.count == 1 }
         #expect(h.coordinator.notices.last?.message.contains("closed") == true)
+        // The closed window had the focus, so the remaining tab is shown.
+        try await eventually { await h.engine.calls.last == .focus(W.terminal) }
     }
 
     @Test func userClosingWindowRemovesTabAfterGrace() async throws {
