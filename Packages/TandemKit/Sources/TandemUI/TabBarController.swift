@@ -9,10 +9,12 @@ public final class TabBarController {
     public let viewModel: TabBarViewModel
     public let panel: TabBarPanel
     private let hostingView: NSHostingView<TabStripView>
+    private let icons: AppIconProvider
 
     public init(viewModel: TabBarViewModel, icons: AppIconProvider = .shared) {
         self.viewModel = viewModel
         panel = TabBarPanel.make()
+        self.icons = icons
         hostingView = NSHostingView(rootView: TabStripView(model: viewModel, icons: icons))
         hostingView.sizingOptions = []
         panel.contentView = hostingView
@@ -22,6 +24,9 @@ public final class TabBarController {
         }
         viewModel.promptForGroupName = { current in
             Self.promptForName(current)
+        }
+        viewModel.presentWindowPicker = { [weak self] items in
+            self?.showWindowPicker(items)
         }
         let previousEnd = viewModel.intents.endKeyboardNavigation
         viewModel.intents.endKeyboardNavigation = { [weak self] in
@@ -54,6 +59,22 @@ public final class TabBarController {
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(hostingView)
         viewModel.isKeyboardNavigating = true
+    }
+
+    /// Pops up the native window picker below the "+" button. `popUp` tracks the menu
+    /// synchronously, so the picker object only needs to live for this call.
+    func showWindowPicker(_ items: [WindowPickerItem]) {
+        let picker = WindowPickerMenu(icons: icons) { [weak viewModel] item in
+            viewModel?.addWindow(item)
+        }
+        let menu = picker.makeMenu(items: items)
+        let bounds = hostingView.bounds
+        // Strip coordinates have a top-left origin; fall back to the bar's trailing edge.
+        let anchor = viewModel.addButtonFrame ?? CGRect(x: bounds.maxX - 28, y: 0, width: 28, height: bounds.height)
+        let bottom = hostingView.isFlipped ? anchor.maxY : bounds.height - anchor.maxY
+        withExtendedLifetime(picker) {
+            _ = menu.popUp(positioning: nil, at: NSPoint(x: anchor.minX, y: bottom), in: hostingView)
+        }
     }
 
     private func resignKeyboardFocus() {

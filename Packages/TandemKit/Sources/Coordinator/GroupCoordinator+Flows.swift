@@ -46,7 +46,7 @@ extension GroupCoordinator {
     /// ⌃⌥A (MVP): adds the front window to the most recently used group.
     @discardableResult
     public func addFrontWindowToRecentGroup() async -> GroupTab.ID? {
-        guard let groupID = (mostRecentGroupID.flatMap { workspace.group(withID: $0) }?.id) ?? workspace.groups.last?.id else {
+        guard let groupID = recentGroupID else {
             post(.info, "There is no group yet. Press ⌃⌥T to make one from the front window.")
             return nil
         }
