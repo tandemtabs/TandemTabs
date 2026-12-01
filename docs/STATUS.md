@@ -6,7 +6,8 @@ The auto-resume job reads this file to decide what to do next.
 ## Now
 - M0 workspace setup: **done** (lead)
 - M1 feasibility gate: **PASSED** 2026-11-30 (owner reviewed; E4 100/100 from the agent app; E5 visually clean)
-- M2 window engine + coordinator: **merged** (PRs #7, #8). **Ready for owner hands-on test** (see the latest entry)
+- M2 window engine + coordinator: **DONE** 2026-12-01 (owner hands-on test passed)
+- Next: "+" window picker (in progress), then M3 polish / M5 reliability
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -123,3 +124,9 @@ Skipped (later): the ⌃⌥A window picker, notice pop-ups, playground on the co
 - After the fix: 3/3, then 9/10 while xcodebuild was compiling the app concurrently (failing test not captured), then **10/10** on a quiet machine.
   Under heavy CPU load, AX timing tests can still be marginal; watch for this in M5.
 - Unit tests: 262 pass.
+
+### 2026-12-01, lead: M2 exit, owner hands-on test passed
+- The owner tested grouping, switching, moving, detaching and restore with real windows: "overall acceptable".
+- Flicker on tab switch: the bar hid during the cross-app focus gap and re-appeared behind the raised window. Fixed
+  (the bar stays shown and floating during a switch, then returns to the normal level); the owner re-tested: LGTM.
+- Known gaps: the "+" button has no window picker (it adds the already-active window), fullscreen is unsupported (MVP scope).
