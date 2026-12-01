@@ -101,7 +101,9 @@ let options: [(String, () -> Void)] = [("a", drawA), ("b", drawB), ("c", drawC)]
 
 func render(_ draw: () -> Void, pixels: Int) -> NSBitmapImageRep {
     let rep = bitmap(pixels)
-    rep.size = NSSize(width: canvas, height: canvas)
+    // One pixel per point (72 dpi): the scale below maps the 1024 canvas onto `pixels` exactly
+    // once. (Setting the size to the canvas as well scaled every smaller size twice.)
+    rep.size = NSSize(width: pixels, height: pixels)
     NSGraphicsContext.saveGraphicsState()
     let context = NSGraphicsContext(bitmapImageRep: rep)!
     NSGraphicsContext.current = context
