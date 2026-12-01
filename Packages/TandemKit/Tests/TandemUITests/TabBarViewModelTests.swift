@@ -15,7 +15,7 @@ final class IntentRecorder {
         case closeWindow(GroupTab.ID)
         case ungroupAll
         case rename(String?)
-        case addTab
+        case addWindow(WindowIdentifier)
         case endKeyboardNavigation
         case moveGroup(CGSize, Bool)
     }
@@ -30,7 +30,7 @@ final class IntentRecorder {
         model.intents.closeWindow = { [unowned self] in events.append(.closeWindow($0)) }
         model.intents.ungroupAll = { [unowned self] in events.append(.ungroupAll) }
         model.intents.rename = { [unowned self] in events.append(.rename($0)) }
-        model.intents.addTab = { [unowned self] in events.append(.addTab) }
+        model.intents.addWindow = { [unowned self] in events.append(.addWindow($0)) }
         model.intents.endKeyboardNavigation = { [unowned self] in events.append(.endKeyboardNavigation) }
         model.intents.moveGroup = { [unowned self] in events.append(.moveGroup($0, $1)) }
     }
@@ -344,10 +344,51 @@ func makeGroup(_ count: Int = 4, activeIndex: Int? = 0, name: String? = nil) -> 
         #expect(model.groupName == "Work")
     }
 
-    @Test func ungroupAndAddForwardIntents() {
+    @Test func ungroupForwardsIntent() {
         model.ungroupAll()
+        #expect(recorder.events == [.ungroupAll])
+    }
+
+    // MARK: Window picker
+
+    static let pickerItems = [
+        WindowPickerItem(windowID: WindowIdentifier(pid: 10, token: 1), appName: "Terminal",
+                         bundleIdentifier: "com.apple.Terminal", title: "zsh"),
+        WindowPickerItem(windowID: WindowIdentifier(pid: 11, token: 2), appName: "Notes",
+                         bundleIdentifier: "com.apple.Notes", title: "", isMinimized: true),
+    ]
+
+    @Test func addButtonPresentsPickerWithFreshItems() {
+        var provided = Self.pickerItems
+        model.intents.windowPickerItems = { provided }
+        var presented: [[WindowPickerItem]] = []
+        model.presentWindowPicker = { presented.append($0) }
+
         model.addTab()
-        #expect(recorder.events == [.ungroupAll, .addTab])
+        provided.removeFirst()
+        model.addTab()
+
+        #expect(presented == [Self.pickerItems, [Self.pickerItems[1]]])
+        #expect(recorder.events.isEmpty) // opening the picker adds nothing
+    }
+
+    @Test func addButtonPresentsEmptyPicker() {
+        var presented: [[WindowPickerItem]] = []
+        model.presentWindowPicker = { presented.append($0) }
+        model.addTab()
+        #expect(presented == [[]])
+    }
+
+    @Test func choosingAPickerItemRaisesAddWindow() {
+        model.addWindow(Self.pickerItems[1])
+        #expect(recorder.events == [.addWindow(WindowIdentifier(pid: 11, token: 2))])
+    }
+
+    @Test func pickerItemLabels() {
+        #expect(Self.pickerItems[0].displayTitle == "zsh")
+        #expect(Self.pickerItems[0].accessibilityLabel == "Terminal, zsh")
+        #expect(Self.pickerItems[1].displayTitle == "Notes window")
+        #expect(Self.pickerItems[1].accessibilityLabel == "Notes, Notes window, minimized")
     }
 
     @Test func accessibilityLabelUsesGroupName() {

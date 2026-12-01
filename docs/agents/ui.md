@@ -7,7 +7,7 @@ Read `CLAUDE.md`, `docs/PROJECT_PLAN.md` §3.1, §3.3, §4, §5 and §8 (M3), an
 ## Scope
 | Module | Owns |
 |---|---|
-| `TandemUI` | `TabBarPanel`, `TabStripView` (SwiftUI), `TabBarViewModel`, `TabBarController`, `TabStripLayout`/`TabBarGeometry`, `AppIconProvider`, onboarding (`OnboardingWindowController`, `AccessibilityPermissionMonitor`) |
+| `TandemUI` | `TabBarPanel`, `TabStripView` (SwiftUI), `TabBarViewModel`, `TabBarController`, `TabStripLayout`/`TabBarGeometry`, `AppIconProvider`, window picker (`WindowPickerItem`, `WindowPickerMenu`), onboarding (`OnboardingWindowController`, `AccessibilityPermissionMonitor`) |
 | `TandemTesting` | `FakeWindowEngine` (shared with the Groups and QA agents) |
 | `App/` | Menu bar items, onboarding at launch, `App/Debug/UIPlaygroundController.swift` (DEBUG only) |
 
@@ -25,7 +25,8 @@ Not yours: `TandemCore` (Tech Lead; propose changes, ADR required), `WindowEngin
   (closures). The coordinator stays authoritative and pushes state back with `apply(group:statuses:)`.
 - **Intents**: `select`, `reorder([Tab.ID])` (once per finished drag), `remove` (✕; never closes the
   window), `detach(id, point?)` (top-left global coords), `closeWindow` (only after confirmation),
-  `ungroupAll`, `rename(String?)`, `addTab` ("+"), `endKeyboardNavigation`.
+  `ungroupAll`, `rename(String?)`, `windowPickerItems()` (provider for the "+" picker), `addWindow(WindowIdentifier)`
+  (a picked window), `moveGroup`, `endKeyboardNavigation`.
 - **Prompts** are injectable closures on the view model (`confirmCloseWindow`, `promptForGroupName`).
   `TabBarController` installs NSAlert versions; tests install stubs. The default refuses to close.
 - **TabStatus** comes from `BindingState` plus the engine's facts: `bound`, `searching`,
@@ -35,6 +36,30 @@ Not yours: `TandemCore` (Tech Lead; propose changes, ADR required), `WindowEngin
   Pulling the tab more than ~1.4× the bar height vertically marks it detaching; releasing calls `detach`.
 - **Overflow**: `TabStripLayout` shrinks tabs from 220 to 110 pt, then scrolls. The active or focused
   tab is scrolled into view.
+
+## Window picker ("+")
+- "+" (button or the "+" key while navigating) calls `TabBarViewModel.addTab()`, which asks
+  `intents.windowPickerItems()` for fresh candidates and hands them to `presentWindowPicker`.
+  `TabBarController` installs a native `NSMenu` (`WindowPickerMenu`) popped up under the "+" button
+  (`addButtonFrame`, reported by the view with `onGeometryChange`). Picking an item calls
+  `addWindow(item)` → `intents.addWindow(id)`.
+- `WindowPickerItem` (Sendable): window ID, app name, bundle ID, title, `isMinimized`. TandemUI never
+  sees the engine or the coordinator; it only gets items through the provider closure.
+- Menu layout: per app, a disabled header (16 pt app icon + bold name), then its windows indented.
+  Titles over 60 characters are middle-truncated, with the full title as the tooltip. Untitled windows
+  read "<App> window". Minimized windows get a secondary "minimized" suffix (adding restores them).
+  Empty: one disabled item, "No other windows to add". NSMenu gives arrows, type-select, Return, Esc.
+  Each window item's AX label is "App, Title[, minimized]".
+- The coordinator supplies candidates (`GroupCoordinator.windowPickerItems()`, `+Picker.swift`):
+  standard windows with a bundle ID from its `windows` list, excluding windows bound to any tab,
+  hidden native tabs, fullscreen windows and TandemTabs' own process (`CoordinatorEnvironment.ownProcessID`).
+  Order: apps by recency (focus events + `noteApplicationActivated`), then app name; within an app the
+  focused window, then non-minimized, then the AX window index, then title.
+- `addWindowFromPicker(_:to:)` de-minimizes a minimized window first, then runs the normal
+  `addWindow(_:to:)` (sync frame → select). Every failure is a notice.
+- Menu bar: "Add Window to Group…" is a submenu with the same picker for `recentGroupID` (the ⌃⌥A
+  target); disabled when there is no group. ⌃⌥A itself still adds the front window.
+- Debug UI Playground: "+" shows a fixed fake list; any choice opens the next fake window.
 
 ## UI decisions (lead, 2026-11-30)
 - A minimized member's tab is dimmed, and selecting it de-minimizes it (coordinator work).
@@ -66,6 +91,8 @@ fullscreen, retitle, external close and overflow. A log shows every intent and e
 - `TandemCore.Tab` collides with `SwiftUI.Tab` (macOS 15 SDK): qualify it as `TandemCore.Tab` in files that import SwiftUI.
 
 ## Known gaps / next steps
+- Window picker: the popup's keyboard handling inside the non-activating panel while another app is
+  active needs checking on real windows. Windows on other Spaces only appear if the engine lists them.
 - Dragging the bar's empty area does not move the group yet (needs a coordinator intent; §3.3).
 - Drag-out detach only uses vertical distance; there is no drag image across other apps' windows.
 - Hover and first click in an inactive non-activating panel need checking on real windows (M5).
