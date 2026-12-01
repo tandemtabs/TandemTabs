@@ -113,6 +113,7 @@ extension GroupCoordinator {
         if let index = workspace.groups.firstIndex(where: { $0.id == groupID }) {
             workspace.groups[index].contentFrame = negotiated
         }
+        lastContentBounds[groupID] = contentBounds(for: negotiated)
         return FrameSyncResult(contentFrame: negotiated, failed: failed)
     }
 
@@ -231,6 +232,28 @@ extension GroupCoordinator {
         refreshBars()
     }
 
+    // MARK: Screen changes (M5: ENV-04 display connected, ENV-05 disconnected, ENV-06 resolution)
+
+    /// Displays, resolution, Dock size or menu bar changed. Windows macOS moved already arrive as
+    /// engine move events; this handles what macOS leaves alone: a group that filled its screen
+    /// fills the new area, a group now partly off its screen or under the Dock is pulled back in,
+    /// and every bar is re-placed (the primary display may have changed).
+    public func screenParametersChanged() async {
+        for group in workspace.groups {
+            guard let content = group.contentFrame, let bounds = contentBounds(for: content) else { continue }
+            let wasFilling = fillRestoreFrames[group.id] != nil
+                || lastContentBounds[group.id].map { FrameMath.approximatelyEqual(content, $0) } == true
+            let target = wasFilling
+                ? bounds
+                : FrameMath.negotiatedFrame(target: content, accepted: [], screen: bounds)
+            if !FrameMath.approximatelyEqual(target, content) {
+                setGroupContentFrame(group.id, to: target)
+            }
+        }
+        await waitForFrameSync()
+        refreshBars()
+    }
+
     // MARK: Keyboard navigation (M3)
 
     /// ⌃⌥B: moves keyboard focus to the bar of the focused window's group. The bar must be shown
@@ -256,6 +279,7 @@ extension GroupCoordinator {
             orderingTasks[id]?.cancel()
             orderingTasks[id] = nil
             fillRestoreFrames[id] = nil
+            lastContentBounds[id] = nil
         }
         updateBackgroundTimers()
         for group in workspace.groups {

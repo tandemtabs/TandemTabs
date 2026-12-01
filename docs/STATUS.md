@@ -7,7 +7,9 @@ The auto-resume job reads this file to decide what to do next.
 - M0 workspace setup: **done** (lead)
 - M1 feasibility gate: **PASSED** 2026-11-30 (owner reviewed; E4 100/100 from the agent app; E5 visually clean)
 - M2 window engine + coordinator: **DONE** 2026-12-01 (owner hands-on test passed)
-- M3 container UI: **in progress** (Fill Screen done, needs owner test). Keep idle CPU ~0 and memory low on every change.
+- M3 container UI: **done** 2026-12-01 (owner tests passed: Fill Screen, ⌃⌥B, VoiceOver fixes, background tabs).
+- M4 groups & persistence: **done** 2026-12-01 (owner restart check passed; identical-window fix ADR-0011).
+- M5 integration & reliability: **in progress** (owner said start 2026-12-01). Keep idle CPU ~0 and memory low on every change.
 
 ## Tracks
 | Track | Owner | Branch | State |
@@ -184,3 +186,12 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - Window title changes no longer schedule their own state.json write; they ride along with the next real save or the quit flush.
   - App icons are cached as one 32 px bitmap (16 pt @2x) instead of the full icns (up to 1024 px); the fallback icon is computed once.
 - Tests: unit 308/308 ×3 (PerformanceGuardTests, titleChangesDoNotWriteStateOnTheirOwn); integration 10/10.
+
+## 2026-12-01: M5 started: screen changes, sleep, budget test
+- Done:
+  - `screenParametersChanged()` (app observes didChangeScreenParameters): a group that filled its screen fills the new area (Dock, resolution, display), a group partly off its screen is pulled back in, bars are re-placed. Windows macOS moves itself already arrive as engine move events.
+  - Screen lookup: a rect on no screen (unplugged display) maps to the main display instead of an arbitrary one.
+  - Coordinator sleeps on the suspending clock: time asleep does not count toward the 5-minute background timer, so tabs don't all minimize on wake.
+  - New integration test `BudgetTests`: 10 groups × 5 tabs from 50 FixtureApp windows through the real engine, coordinator and AppKit bars; checks §11 memory, idle CPU, switch p95.
+- Tests: unit 312/312 ×3 (ScreenChangeTests). BudgetTests skipped: screen locked at run time.
+- Open: run BudgetTests when unlocked; owner manual ENV cases (displays, Spaces, sleep/wake, Stage Manager).

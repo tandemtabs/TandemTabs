@@ -38,7 +38,9 @@ public struct CoordinatorEnvironment {
         makeTabBar: @escaping @MainActor (WindowGroup) -> any TabBarHosting = { AppKitTabBarHost(group: $0) },
         ordering: any TabBarOrdering = AppKitTabBarOrdering(),
         screenFrame: @escaping @MainActor (CGRect) -> CGRect? = { _ in nil },
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        // Suspending clock: time asleep does not count, so background-tab timers (ADR-0012) do not
+        // all fire at once on wake.
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0, clock: .suspending) },
         orderingSchedule: [Duration] = CoordinatorEnvironment.defaultOrderingSchedule,
         closeGracePeriod: Duration = .milliseconds(750),
         saveDelay: Duration = .milliseconds(500),
@@ -143,6 +145,9 @@ public final class GroupCoordinator {
     /// Fill Screen (ADR-0010): the content frame each filled group had before, restored on toggle.
     /// Runtime only; a manual move or resize ends the filled state.
     var fillRestoreFrames: [WindowGroup.ID: CGRect] = [:]
+    /// The content bounds (screen minus bar strip) each group was last synced on, so a screen
+    /// change can tell which groups filled their screen (M5, ENV-04..06).
+    var lastContentBounds: [WindowGroup.ID: CGRect] = [:]
     /// PIDs of recently focused or activated apps, most recent first (window picker order).
     var recentPIDs: [pid_t] = []
 

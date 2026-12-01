@@ -17,6 +17,7 @@ final class AppCoordinator {
     private let onboarding: OnboardingWindowController
     private var activationObserver: NSObjectProtocol?
     private var mouseUpMonitor: Any?
+    private var screenObserver: (any NSObjectProtocol)?
     private let log = Logger(subsystem: "io.github.tandemtabs.TandemTabs", category: "coordinator")
     /// Called when a notice arrives, so the status item can refresh.
     var onNoticesChanged: @MainActor () -> Void = {}
@@ -74,6 +75,14 @@ final class AppCoordinator {
                 if let pid { self?.coordinator.noteApplicationActivated(pid: pid) }
             }
         }
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task { await self.coordinator.screenParametersChanged() }
+            }
+        }
         mouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
             MainActor.assumeIsolated { self?.coordinator.noteMouseUp() }
         }
@@ -88,6 +97,7 @@ final class AppCoordinator {
         hotkeys.unregisterAll()
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
 
     func showOnboarding() { onboarding.show() }
@@ -105,7 +115,11 @@ final class AppCoordinator {
         let best = NSScreen.screens.max { a, b in
             area(topLeft(a.frame).intersection(rect)) < area(topLeft(b.frame).intersection(rect))
         }
-        return best.map { topLeft($0.visibleFrame) }
+        // On no screen at all (its display was unplugged): use the main display.
+        guard let best, area(topLeft(best.frame).intersection(rect)) > 0 else {
+            return NSScreen.screens.first.map { topLeft($0.visibleFrame) }
+        }
+        return topLeft(best.visibleFrame)
     }
 
     private static func area(_ rect: CGRect) -> CGFloat {
