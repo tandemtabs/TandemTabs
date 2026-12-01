@@ -143,4 +143,21 @@ import Testing
         #expect(await iterator.next() == .disappeared(chromeDocs))
         #expect(try await engine.discoverWindows().contains { $0.id == chromeDocs } == false)
     }
+
+    @Test func simulateChangeAndHiddenNativeTabs() async throws {
+        let engine = FakeWindowEngine()
+        var iterator = engine.events.makeAsyncIterator()
+        let changed = await engine.simulateChange(terminal, .minimized) { $0.isMinimized = true }
+        #expect(changed?.isMinimized == true)
+        #expect(await iterator.next() == .changed(try #require(changed), .minimized))
+
+        try await engine.setVisibility(.visible, for: terminal, strategy: .minimize)
+        #expect(await engine.windows.first { $0.id == terminal }?.isMinimized == false)
+
+        await engine.simulateNativeTabHidden(chromeDocs)
+        #expect(try await engine.discoverWindows().contains { $0.id == chromeDocs } == false)
+        #expect(try await engine.descriptor(for: chromeDocs) != nil)
+        try await engine.focus(chromeDocs)
+        #expect(try await engine.discoverWindows().contains { $0.id == chromeDocs })
+    }
 }

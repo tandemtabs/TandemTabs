@@ -75,6 +75,10 @@ public actor FakeWindowEngine: WindowManaging {
     /// Per-window minimum size. `setFrame` clamps to it and throws `.rejected`, like a real app.
     public private(set) var minimumSizes: [WindowIdentifier: CGSize] = [:]
 
+    /// Windows hidden as background native tabs (ADR-0009): left out of `discoverWindows`, but
+    /// `descriptor(for:)` still answers.
+    public private(set) var hiddenNativeTabs: Set<WindowIdentifier> = []
+
     private var rules: [Rule] = []
     private var nextToken: UInt64
 
@@ -94,7 +98,7 @@ public actor FakeWindowEngine: WindowManaging {
         calls.append(.discoverWindows)
         try await applyRules(.discoverWindows, window: nil)
         guard isPermissionGranted else { throw .permissionDenied }
-        return windows
+        return windows.filter { !hiddenNativeTabs.contains($0.id) }
     }
 
     public func descriptor(for id: WindowIdentifier) async throws(WindowEngineError) -> WindowDescriptor? {
@@ -133,6 +137,7 @@ public actor FakeWindowEngine: WindowManaging {
         try await preflight(.focus, id)
         try requireWindow(id)
         focusedWindow = id
+        hiddenNativeTabs.remove(id) // raising a background native tab selects it
         continuation.yield(.focused(id))
     }
 
@@ -145,6 +150,9 @@ public actor FakeWindowEngine: WindowManaging {
         try await preflight(.setVisibility, id)
         try requireWindow(id)
         self.visibility[id] = visibility
+        if strategy == .minimize {
+            update(id) { $0.isMinimized = visibility == .hidden }
+        }
     }
 
     public func close(_ id: WindowIdentifier) async throws(WindowEngineError) {
@@ -211,6 +219,25 @@ public actor FakeWindowEngine: WindowManaging {
     public func simulateUserMove(_ id: WindowIdentifier, to frame: CGRect) {
         guard let descriptor = update(id, { $0.frame = frame }) else { return }
         continuation.yield(.changed(descriptor, .moved))
+    }
+
+    /// Changes a window as the user or the app would (minimize, fullscreen, resize…) and emits
+    /// `.changed(descriptor, kind)`.
+    @discardableResult
+    public func simulateChange(
+        _ id: WindowIdentifier,
+        _ kind: WindowChangeKind,
+        _ change: @Sendable (inout WindowDescriptor) -> Void
+    ) -> WindowDescriptor? {
+        guard let descriptor = update(id, change) else { return nil }
+        continuation.yield(.changed(descriptor, kind))
+        return descriptor
+    }
+
+    /// Hides or shows a window as a background native tab (ADR-0009). Emits nothing, like the
+    /// real engine; the coordinator notices on reconciliation.
+    public func simulateNativeTabHidden(_ id: WindowIdentifier, _ hidden: Bool = true) {
+        if hidden { hiddenNativeTabs.insert(id) } else { hiddenNativeTabs.remove(id) }
     }
 
     public func simulateFocus(_ id: WindowIdentifier?) {
@@ -322,6 +349,7 @@ public actor FakeWindowEngine: WindowManaging {
         windows.remove(at: index)
         visibility[id] = nil
         minimumSizes[id] = nil
+        hiddenNativeTabs.remove(id)
         if focusedWindow == id { focusedWindow = nil }
         continuation.yield(.disappeared(id))
     }
