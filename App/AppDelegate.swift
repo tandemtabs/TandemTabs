@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "UI Playground (Debug)…", action: #selector(showPlayground), keyEquivalent: "")
         #endif
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit TandemTabs", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for item in menu.items where item.action != nil && item.target == nil
             && item.action != #selector(NSApplication.terminate(_:)) {
@@ -168,6 +169,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func setAutoMinimize(_ sender: NSMenuItem) {
         app.setBackgroundMinimizeMinutes(sender.tag > 0 ? sender.tag : nil)
+    }
+
+    @objc private func showSettings() {
+        app.showSettings()
     }
 
     @objc private func toggleFillScreen() {

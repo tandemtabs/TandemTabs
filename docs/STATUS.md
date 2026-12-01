@@ -195,3 +195,15 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - New integration test `BudgetTests`: 10 groups × 5 tabs from 50 FixtureApp windows through the real engine, coordinator and AppKit bars; checks §11 memory, idle CPU, switch p95.
 - Tests: unit 312/312 ×3 (ScreenChangeTests). BudgetTests skipped: screen locked at run time.
 - Open: run BudgetTests when unlocked; owner manual ENV cases (displays, Spaces, sleep/wake, Stage Manager).
+
+## 2026-12-01: feat: app icon and tab bar customization (owner request)
+- App icon: option B (white tab strip + window on orange), chosen by the owner from three renders. `assets/brand/render-icon.swift` generates `App/Assets.xcassets/AppIcon.appiconset` (`swift assets/brand/render-icon.swift App/Assets.xcassets/AppIcon.appiconset appiconset`); master at `assets/brand/app-icon.png`.
+- Settings window (menu bar → Settings…, ⌘,) with live preview:
+  - Tab bar size S/M/L (bar 28/34/40 pt, font, icon size); groups re-fit when it changes (coordinator.barHeight + screenParametersChanged).
+  - Tab width Narrow/Normal/Wide (max 150/220/320 pt).
+  - Accent color: System, Orange, Blue, Purple, Pink, Green, Graphite, or custom.
+  - Tint the bar with the accent color.
+  - Background tabs: auto-minimize delay (same setting as the menu bar submenu).
+- Saved in UserDefaults (`TTTabBar*`). No TandemCore change.
+- Tests: unit 317/317 ×3 (TabBarAppearanceTests, biggerBarRefitsAFilledGroupBelowIt).
+- Open: owner hands-on check of the Settings window and icon (screen was locked; app not restarted).

@@ -25,7 +25,7 @@ extension GroupCoordinator {
     public func createGroup(with window: WindowIdentifier) async -> WindowGroup.ID? {
         guard let descriptor = await groupableDescriptor(window) else { return nil }
         let content = FrameMath.negotiatedFrame(
-            target: FrameMath.contentFrame(forWindowFrame: descriptor.frame, barHeight: environment.barHeight),
+            target: FrameMath.contentFrame(forWindowFrame: descriptor.frame, barHeight: barHeight),
             accepted: [], screen: contentBounds(for: descriptor.frame)
         )
         guard let applied = await applyFrame(content, to: window, action: "make room for the tab bar") else { return nil }

@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Coordinator
 import OSLog
+import SwiftUI
 import Persistence
 import TandemCore
 import TandemUI
@@ -29,7 +30,28 @@ final class AppCoordinator {
         let environment = CoordinatorEnvironment(screenFrame: { rect in Self.visibleScreenFrame(containing: rect) })
         coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
         coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
+        coordinator.barHeight = TabBarAppearance.shared.barHeight
+        TabBarAppearance.shared.onChange = { [weak self] heightChanged in
+            guard heightChanged, let self else { return }
+            self.coordinator.barHeight = TabBarAppearance.shared.barHeight
+            Task { await self.coordinator.screenParametersChanged() }
+        }
     }
+
+    // MARK: Settings
+
+    private lazy var settings = SettingsWindowController { [weak self] in
+        SettingsView(
+            appearance: .shared,
+            autoMinimizeMinutes: Binding(
+                get: { Self.backgroundMinimizeMinutes },
+                set: { self?.setBackgroundMinimizeMinutes($0) }
+            ),
+            autoMinimizeChoices: Self.backgroundMinimizeChoices
+        )
+    }
+
+    func showSettings() { settings.show() }
 
     // MARK: Auto-minimize background tabs (ADR-0012)
 

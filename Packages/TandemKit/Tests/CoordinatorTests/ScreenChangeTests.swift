@@ -70,4 +70,18 @@ private typealias W = FakeWindowEngine
         #expect(h.coordinator.group(groupID)?.contentFrame == content)
         #expect(await h.engine.calls(of: .setFrame).isEmpty)
     }
+
+    /// Settings → Tab Bar size: a taller bar needs a taller strip at the top of the screen.
+    @Test func biggerBarRefitsAFilledGroupBelowIt() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        h.screen = Self.laptop
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        await h.coordinator.toggleFillScreen(groupID)
+
+        h.coordinator.barHeight = 40
+        await h.coordinator.screenParametersChanged()
+        let expected = CGRect(x: 0, y: 25 + 40, width: 1440, height: 875 - 40)
+        #expect(h.coordinator.group(groupID)?.contentFrame == expected)
+    }
 }

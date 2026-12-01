@@ -7,6 +7,7 @@ import TandemCore
 struct TabStripView: View {
     @Bindable var model: TabBarViewModel
     let icons: AppIconProvider
+    var appearance: TabBarAppearance = .shared
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
@@ -16,7 +17,7 @@ struct TabStripView: View {
     @State private var groupDragStart: CGPoint?
 
     /// How far (vertically) a tab must be pulled out of the bar before release detaches it.
-    static let detachDistance: CGFloat = TabBarGeometry.barHeight * 1.4
+    private var detachDistance: CGFloat { appearance.barHeight * 1.4 }
     private static let plusButtonWidth: CGFloat = 28
     private static let horizontalPadding: CGFloat = 6
     /// Coordinate space of the whole strip (the hosting view), used to anchor the window picker.
@@ -29,7 +30,10 @@ struct TabStripView: View {
     var body: some View {
         GeometryReader { geometry in
             let available = geometry.size.width - Self.plusButtonWidth - Self.horizontalPadding * 3
-            let layout = TabStripLayout(tabCount: model.tabs.count, availableWidth: available)
+            let layout = TabStripLayout(
+                tabCount: model.tabs.count, availableWidth: available,
+                minTabWidth: appearance.minTabWidth, maxTabWidth: appearance.maxTabWidth
+            )
             HStack(spacing: Self.horizontalPadding) {
                 tabScroller(layout: layout)
                     .frame(width: max(0, min(available, layout.contentWidth)), alignment: .leading)
@@ -41,7 +45,7 @@ struct TabStripView: View {
             .contentShape(Rectangle())
             .gesture(groupDragGesture)
         }
-        .frame(minHeight: TabBarGeometry.barHeight, maxHeight: TabBarGeometry.barHeight)
+        .frame(minHeight: appearance.barHeight, maxHeight: appearance.barHeight)
         .coordinateSpace(.named(Self.stripSpace))
         .background(barBackground)
         .contentShape(Rectangle())
@@ -68,6 +72,12 @@ struct TabStripView: View {
     private var barBackground: some View {
         UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
             .fill(Color(nsColor: .windowBackgroundColor))
+            .overlay {
+                if appearance.tinted {
+                    UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
+                        .fill(appearance.accentColor.opacity(0.14))
+                }
+            }
             .overlay(alignment: .bottom) {
                 Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 1)
             }
@@ -81,7 +91,7 @@ struct TabStripView: View {
                         tabCell(item, index: index, layout: layout)
                     }
                 }
-                .frame(height: TabBarGeometry.barHeight - 6)
+                .frame(height: appearance.barHeight - 6)
             }
             .scrollDisabled(!layout.isOverflowing)
             .scrollClipDisabled(false)
@@ -108,6 +118,9 @@ struct TabStripView: View {
             isDragged: isDragged,
             isDetaching: isDetaching,
             animation: animation,
+            accent: appearance.accentColor,
+            fontSize: appearance.titleFontSize,
+            iconSize: appearance.iconSize,
             onSelect: { model.select(item.id) },
             onRemove: { model.remove(item.id) }
         )
@@ -196,7 +209,7 @@ struct TabStripView: View {
                     if model.activeTabID != item.id { model.select(item.id) }
                 }
                 dragTranslation = value.translation
-                model.setDragDetaching(abs(value.translation.height) > Self.detachDistance)
+                model.setDragDetaching(abs(value.translation.height) > detachDistance)
                 if let start = dragStartIndex, !(model.drag?.isDetaching ?? false) {
                     let target = layout.targetIndex(draggingFrom: start, translation: value.translation.width)
                     withAnimation(animation) { model.dragMoved(to: target) }
@@ -270,6 +283,9 @@ private struct TabCell: View {
     let isDragged: Bool
     let isDetaching: Bool
     let animation: Animation?
+    let accent: Color
+    let fontSize: CGFloat
+    let iconSize: CGFloat
     let onSelect: () -> Void
     let onRemove: () -> Void
 
@@ -282,11 +298,11 @@ private struct TabCell: View {
             Image(nsImage: icon)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 16, height: 16)
+                .frame(width: iconSize, height: iconSize)
                 .saturation(item.status.isDimmed ? 0 : 1)
                 .opacity(item.status.isDimmed ? 0.55 : 1)
             Text(item.displayTitle)
-                .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                .font(.system(size: fontSize, weight: isActive ? .semibold : .regular))
                 .foregroundStyle(item.status.isDimmed ? .secondary : .primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -300,7 +316,7 @@ private struct TabCell: View {
         .background(background)
         .overlay(alignment: .bottom) {
             if isActive {
-                Capsule().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 6)
+                Capsule().fill(accent).frame(height: 2).padding(.horizontal, 6)
             }
         }
         .overlay {

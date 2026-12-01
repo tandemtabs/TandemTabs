@@ -38,7 +38,9 @@ public final class TabBarController {
     /// Positions the bar directly above `contentFrame` (global top-left coordinates) and shows it.
     public func show(aboveContentFrame contentFrame: CGRect) {
         let height = NSScreen.screens.first?.frame.maxY ?? 0
-        panel.setFrame(TabBarGeometry.panelFrame(forContentFrame: contentFrame, primaryScreenHeight: height), display: true)
+        panel.setFrame(TabBarGeometry.panelFrame(
+            forContentFrame: contentFrame, barHeight: TabBarAppearance.shared.barHeight, primaryScreenHeight: height
+        ), display: true)
         panel.orderFront(nil)
     }
 

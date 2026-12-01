@@ -41,9 +41,9 @@ extension GroupCoordinator {
     /// Where a group's *content* may live: the visible screen frame minus a bar-height strip at the
     /// top, which is reserved for the tab bar.
     func contentBounds(for rect: CGRect) -> CGRect? {
-        guard let screen = environment.screenFrame(rect), !screen.isNull, screen.height > environment.barHeight else { return nil }
-        return CGRect(x: screen.minX, y: screen.minY + environment.barHeight,
-                      width: screen.width, height: screen.height - environment.barHeight)
+        guard let screen = environment.screenFrame(rect), !screen.isNull, screen.height > barHeight else { return nil }
+        return CGRect(x: screen.minX, y: screen.minY + barHeight,
+                      width: screen.width, height: screen.height - barHeight)
     }
 
     /// Brings every frame-managed member of a group to `target` and negotiates the content frame:

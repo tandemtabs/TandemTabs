@@ -148,6 +148,9 @@ public final class GroupCoordinator {
     /// The content bounds (screen minus bar strip) each group was last synced on, so a screen
     /// change can tell which groups filled their screen (M5, ENV-04..06).
     var lastContentBounds: [WindowGroup.ID: CGRect] = [:]
+    /// The tab bar height in use (Settings → Tab Bar size). Starts at the environment's value;
+    /// after changing it, call `screenParametersChanged()` so groups re-fit.
+    public var barHeight: CGFloat
     /// PIDs of recently focused or activated apps, most recent first (window picker order).
     var recentPIDs: [pid_t] = []
 
@@ -162,6 +165,7 @@ public final class GroupCoordinator {
         self.workspace = workspace
         self.environment = environment
         backgroundMinimizeDelay = environment.backgroundMinimizeDelay
+        barHeight = environment.barHeight
         resolver = WindowResolver(currentSession: environment.sessionID)
         if store != nil {
             saver = Debouncer<UInt64>(delay: environment.saveDelay) { [weak self] _ in

@@ -1,0 +1,136 @@
+import AppKit
+import SwiftUI
+import TandemCore
+
+/// Settings (⌘,): tab bar look and background tabs.
+public struct SettingsView: View {
+    @Bindable var appearance: TabBarAppearance
+    /// Auto-minimize delay in minutes; nil = off (ADR-0012). Owned by the app.
+    @Binding var autoMinimizeMinutes: Int?
+    let autoMinimizeChoices: [Int]
+    @State private var preview = SettingsView.makePreviewModel()
+
+    public init(appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int]) {
+        self.appearance = appearance
+        _autoMinimizeMinutes = autoMinimizeMinutes
+        self.autoMinimizeChoices = autoMinimizeChoices
+    }
+
+    public var body: some View {
+        Form {
+            Section {
+                TabStripView(model: preview, icons: .shared, appearance: appearance)
+                    .frame(height: appearance.barHeight)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            } header: {
+                Text("Preview")
+            }
+
+            Section("Tab Bar") {
+                Picker("Size", selection: $appearance.size) {
+                    ForEach(TabBarAppearance.Size.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+
+                Picker("Tab width", selection: $appearance.tabWidth) {
+                    ForEach(TabBarAppearance.TabWidth.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+
+                LabeledContent("Accent color") {
+                    HStack(spacing: 8) {
+                        ForEach(TabBarAppearance.Accent.allCases.filter { $0 != .custom }) { accent in
+                            swatch(accent)
+                        }
+                        ColorPicker("Custom", selection: Binding(
+                            get: { appearance.customColor.color },
+                            set: { appearance.customColor = .init($0); appearance.accent = .custom }
+                        ), supportsOpacity: false)
+                        .labelsHidden()
+                        .help("Custom color")
+                        .overlay {
+                            if appearance.accent == .custom {
+                                Circle().strokeBorder(.primary, lineWidth: 2).frame(width: 26, height: 26).allowsHitTesting(false)
+                            }
+                        }
+                    }
+                }
+
+                Toggle("Tint the bar with the accent color", isOn: $appearance.tinted)
+            }
+
+            Section {
+                Picker("Minimize background tabs", selection: $autoMinimizeMinutes) {
+                    Text("Never").tag(Int?.none)
+                    ForEach(autoMinimizeChoices, id: \.self) { minutes in
+                        Text(minutes == 1 ? "After 1 minute" : "After \(minutes) minutes").tag(Int?.some(minutes))
+                    }
+                }
+            } header: {
+                Text("Background Tabs")
+            } footer: {
+                Text("A tab that stays unselected this long is minimized. Per group, right-click the tab bar to minimize background tabs right away.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func swatch(_ accent: TabBarAppearance.Accent) -> some View {
+        let selected = appearance.accent == accent
+        return Button {
+            appearance.accent = accent
+        } label: {
+            Circle()
+                .fill(appearance.color(for: accent))
+                .frame(width: 20, height: 20)
+                .overlay { Circle().strokeBorder(.primary.opacity(selected ? 1 : 0.15), lineWidth: selected ? 2 : 1).padding(selected ? -3 : 0) }
+        }
+        .buttonStyle(.plain)
+        .help(accent.title)
+        .accessibilityLabel(accent.title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    static func makePreviewModel() -> TabBarViewModel {
+        let samples: [(String, String, String)] = [
+            ("com.apple.Safari", "Safari", "TandemTabs: Tab together windows"),
+            ("com.apple.Terminal", "Terminal", "zsh"),
+            ("com.apple.TextEdit", "TextEdit", "Notes.txt"),
+        ]
+        let tabs = samples.map { bundle, app, title in
+            GroupTab(reference: WindowReference(bundleIdentifier: bundle, appDisplayName: app, lastKnownTitle: title))
+        }
+        return TabBarViewModel(group: WindowGroup(tabs: tabs, activeTabID: tabs[0].id))
+    }
+}
+
+/// The Settings window. TandemTabs is a menu-bar app, so opening it activates the app.
+@MainActor
+public final class SettingsWindowController {
+    private var window: NSWindow?
+    private let makeView: @MainActor () -> SettingsView
+
+    public init(makeView: @escaping @MainActor () -> SettingsView) {
+        self.makeView = makeView
+    }
+
+    public func show() {
+        if window == nil {
+            let hosting = NSHostingController(rootView: makeView())
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "TandemTabs Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            self.window = window
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

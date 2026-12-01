@@ -79,7 +79,9 @@ public final class AppKitTabBarHost: TabBarHosting {
     }
 
     public func show(aboveContentFrame contentFrame: CGRect) {
-        let frame = TabBarGeometry.panelFrame(forContentFrame: contentFrame, primaryScreenHeight: primaryScreenHeight())
+        let frame = TabBarGeometry.panelFrame(
+            forContentFrame: contentFrame, barHeight: TabBarAppearance.shared.barHeight, primaryScreenHeight: primaryScreenHeight()
+        )
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         // Floating while shown (ADR-0005, revised): at the normal level, every click inside the
         // active app raised its window above the bar until the ordering retries caught up, so the
