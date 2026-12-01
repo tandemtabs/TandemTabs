@@ -258,3 +258,17 @@ switching between a non-main FixtureApp window (A:1) and another FixtureApp inst
 | `both` | 100/100 | 100/100 | 15.6 / 18.5 / 23.3 ms | 15.8 / 18.6 / 23.5 ms |
 
 **E4 passes the M1 criterion (≥ 99/100, p95 < 100 ms) from a background agent app.** ADR-0007 is confirmed.
+
+## Engine notes (M2, 2026-12-01)
+
+- **Locked screen degrades AX.** With the screen locked (`CGSSessionScreenIsLocked = 1`), `AXWindows` of
+  Warp, VS Code, Chrome and FixtureApp returned one element per window whose role read as `AXApplication`
+  (title = app name, no frame, no subrole, no `CGWindowID`); Finder returned only its Desktop scroll area;
+  `AXIsProcessTrusted()` stayed `true` and no AX error was reported. CGWindowList still listed the real
+  windows. The engine therefore skips reconciliation while locked (`ScreenSession.isLocked`) and reconciles on
+  `com.apple.screenIsUnlocked`; the classifier also excludes non-`AXWindow` roles, so placeholders are never
+  reported as windows. The integration suite skips itself while the screen is locked.
+- **`NSWorkspace.runningApplications` / notifications** are only fresh when the main run loop runs. The
+  engine uses a process-exit `DispatchSource` per app as the authoritative termination signal (no run loop
+  needed) and NSWorkspace for launch/activation.
+- Engine architecture and behavior contract: [docs/agents/window-platform.md](../agents/window-platform.md).
