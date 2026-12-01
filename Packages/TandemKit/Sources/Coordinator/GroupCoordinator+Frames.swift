@@ -44,9 +44,10 @@ extension GroupCoordinator {
     ///    that differ from it are set again.
     /// 3. A member still more than 2 pt off is centered behind the content; one that would peek
     ///    out by more than 8 pt gets the Minimize fallback while inactive.
-    /// Stores the negotiated frame in the group and returns it.
+    /// Stores the negotiated frame in the group and returns it. `incoming` is a window about to
+    /// become active (it is never minimized by the fallback).
     @discardableResult
-    func syncFrames(groupID: WindowGroup.ID, target: CGRect) async -> FrameSyncResult {
+    func syncFrames(groupID: WindowGroup.ID, target: CGRect, incoming: WindowIdentifier? = nil) async -> FrameSyncResult {
         guard let group = workspace.group(withID: groupID) else {
             return FrameSyncResult(contentFrame: target, failed: [])
         }
@@ -86,9 +87,10 @@ extension GroupCoordinator {
             else { continue }
             let centered = FrameMath.centered(current.size, in: negotiated)
             if FrameMath.peek(of: centered, outside: negotiated) > FrameMath.peekTolerance {
-                minimizeFallback.insert(id)
-                post(.warning, "\(subject(for: id)) cannot fit the group size, so it is minimized while its tab is not selected.")
-                if id != activeWindow { await minimizeForFallback(id) }
+                if minimizeFallback.insert(id).inserted {
+                    post(.warning, "\(subject(for: id)) cannot fit the group size, so it is minimized while its tab is not selected.")
+                }
+                if id != activeWindow, id != incoming { await minimizeForFallback(id) }
             } else if !FrameMath.approximatelyEqual(current, centered) {
                 _ = await applyFrame(centered, to: id)
             }

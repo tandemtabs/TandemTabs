@@ -83,7 +83,7 @@ extension GroupCoordinator {
         mostRecentGroupID = groupID
 
         if let content = workspace.group(withID: groupID)?.contentFrame {
-            let result = await syncFrames(groupID: groupID, target: content)
+            let result = await syncFrames(groupID: groupID, target: content, incoming: window)
             if result.failed.contains(window) {
                 // The app refused to be resized at all: undo, never pretend it joined.
                 _ = try? workspace.removeTab(tab.id)
@@ -179,7 +179,7 @@ extension GroupCoordinator {
         if isFullscreen {
             post(.info, "\(subject(for: window)) is in full screen, which a group cannot contain. It is shown but not resized.")
         } else if !hiddenNativeTabs.contains(window), let content = workspace.group(withID: groupID)?.contentFrame {
-            await syncFrames(groupID: groupID, target: content)
+            await syncFrames(groupID: groupID, target: content, incoming: window)
         }
 
         do throws(WindowEngineError) {
