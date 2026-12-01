@@ -142,4 +142,4 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 ## 2026-12-01: fix: unused tabs no longer minimized for off-screen overhang
 - Done: the peek check counts only on-screen overhang (ADR-0004 revision); the engine retries a snap-back resize (undershoot, then target).
 - Tests: unit 282/282 ×3; integration 10/10. `memberThatWouldPeekOutGetsMinimizeFallback` was replaced by `offscreenOverhangIsNotMinimized`.
-- Open: re-test by the owner with Chrome + Warp in a group.
+- Owner re-test 2026-12-01: passed (no minimizing, windows sized correctly, no bar overlap, no click flicker).
