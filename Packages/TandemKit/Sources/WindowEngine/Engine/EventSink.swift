@@ -52,6 +52,28 @@ final class EventSink: @unchecked Sendable {
         continuation.yield(event)
     }
 
+    /// Emits `.focused(id)` unconditionally (initial state after discovery) and makes it the
+    /// dedupe baseline.
+    func reportInitialFocus(_ id: WindowIdentifier?) {
+        let send = lock.withLock { () -> Bool in
+            guard !finished else { return false }
+            lastFocused = .some(id)
+            return true
+        }
+        guard send else { return }
+        let event = WindowEvent.focused(id)
+        tap?(event)
+        continuation.yield(event)
+    }
+
+    /// Clears the focus baseline for windows of a terminated app.
+    func appTerminated(_ pid: pid_t) {
+        lock.withLock {
+            if case .some(.some(let focused)) = lastFocused, focused.pid == pid { lastFocused = .none }
+            if activePID == pid { activePID = nil }
+        }
+    }
+
     func finish() {
         lock.withLock { finished = true }
         continuation.finish()

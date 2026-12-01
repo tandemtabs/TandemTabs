@@ -67,6 +67,7 @@ public actor AXWindowEngine: WindowManaging {
     private var sessions: [pid_t: AppSession] = [:]
     private var exitSources: [pid_t: any DispatchSourceProcess] = [:]
     private var started = false
+    private var initialFocusReported = false
     private var stopped = false
     private var trusted: Bool
     private var observerTokens: [any NSObjectProtocol] = []
@@ -232,6 +233,23 @@ public actor AXWindowEngine: WindowManaging {
         }
     }
 
+    /// After the first discovery: `.focused(front window or nil)` so the coordinator knows the
+    /// front window at startup. The frontmost app is read from AX (system-wide focused app).
+    private func reportInitialFocus() async {
+        let timeout = configuration.messagingTimeout
+        let pid: pid_t? = await Task.detached {
+            let system = AXElement.systemWide
+            try? system.setMessagingTimeout(timeout)
+            return try? system.element(kAXFocusedApplicationAttribute)?.pid()
+        }.value ?? sink.currentActivePID
+        var focused: WindowIdentifier?
+        if let pid, let session = sessions[pid] {
+            sink.setActivePID(pid)
+            focused = try? await session.focusedWindow()
+        }
+        sink.reportInitialFocus(focused)
+    }
+
     private func reportFocus(pid: pid_t) async {
         guard let session = sessions[pid], sink.currentActivePID == pid else { return }
         if let focused = try? await session.focusedWindow() {
@@ -282,6 +300,7 @@ public actor AXWindowEngine: WindowManaging {
         exitSources.removeValue(forKey: pid)?.cancel()
         guard let session = sessions.removeValue(forKey: pid) else { return }
         await session.terminate()
+        sink.appTerminated(pid)
         sink.emit(.appTerminated(pid))
     }
 
@@ -375,6 +394,10 @@ public actor AXWindowEngine: WindowManaging {
             case .failure:
                 if let session = sessions[pid] { descriptors += await session.descriptors }
             }
+        }
+        if !initialFocusReported {
+            initialFocusReported = true
+            await reportInitialFocus()
         }
         return descriptors
     }

@@ -236,7 +236,7 @@ struct AXWindowEngineIntegrationTests {
         #expect(try await engine.descriptor(for: window.id) != nil)
     }
 
-    @Test func quitEmitsDisappearedThenAppTerminated() async throws {
+    @Test func quitEmitsOnlyAppTerminated() async throws {
         let fixture = try await Fixture.launch(windows: 2)
         defer { fixture.terminate() }
         let (engine, log) = await makeEngine(for: fixture)
@@ -246,13 +246,28 @@ struct AXWindowEngineIntegrationTests {
         await log.clear()
         try fixture.command("quit")
         _ = try await log.waitFor("appTerminated", timeout: 5) { $0 == .appTerminated(fixture.pid) }
-        let events = await log.events
-        let terminatedIndex = try #require(events.firstIndex(of: .appTerminated(fixture.pid)))
-        for window in found {
-            let gone = events.firstIndex(of: .disappeared(window.id))
-            #expect(gone != nil && gone! < terminatedIndex, "\(window.title) should disappear before appTerminated")
+        try await Task.sleep(for: .milliseconds(300))
+        // Contract (coordinator integration): appTerminated stands for all of the app's windows.
+        let perWindow = await log.matching {
+            if case .disappeared(let id) = $0 { return id.pid == fixture.pid }
+            return false
         }
+        #expect(perWindow.isEmpty, "no per-window disappeared on termination: \(perWindow)")
+        #expect(await log.matching { $0 == .appTerminated(fixture.pid) }.count == 1)
         await #expect(throws: WindowEngineError.self) { try await engine.focus(found[0].id) }
+    }
+
+    @Test func firstDiscoveryReportsTheFocusedWindow() async throws {
+        let fixture = try await Fixture.launch(windows: 1)
+        defer { fixture.terminate() }
+        let (engine, log) = await makeEngine(for: fixture)
+        defer { Task { await engine.stop() } }
+        _ = try await windows(engine, pid: fixture.pid, count: 1)
+        // The fixture was launched in the background, so the front app is not observed: nil.
+        _ = try await log.waitFor("initial focused") {
+            if case .focused = $0 { return true }
+            return false
+        }
     }
 
     @Test func launchedAppIsDiscoveredThroughEvents() async throws {
