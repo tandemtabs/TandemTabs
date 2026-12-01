@@ -28,7 +28,10 @@ public final class TabBarPanel: NSPanel {
         panel.hasShadow = true
         panel.animationBehavior = .none
         panel.collectionBehavior = [.managed, .ignoresCycle, .fullScreenAuxiliary]
-        panel.setAccessibilityRole(.group)
+        // A borderless panel defaults to the "system dialog" subrole, which VoiceOver announces as
+        // such; the bar is a floating panel.
+        panel.setAccessibilityRole(.window)
+        panel.setAccessibilitySubrole(.floatingWindow)
         panel.setAccessibilityLabel("Tab bar")
         return panel
     }

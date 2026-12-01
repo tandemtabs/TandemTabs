@@ -156,4 +156,7 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Gap found: the bar's keyboard navigation (TabBarController.beginKeyboardNavigation) was only reachable from the debug playground.
 - Done: ⌃⌥B "Focus Tab Bar" hotkey → coordinator.focusTabBar() → bar becomes key (non-activating). Keys: ←/→ move, ⌥←/→ reorder, Return select, Delete remove, + picker, Esc back to the app.
 - Tests: unit 289/289 ×3 (KeyboardNavigationTests).
-- Open: owner hands-on test; a VoiceOver pass on the real bar.
+- Owner test: ⌃⌥B passed ("lgtm").
+- VoiceOver pass (AX tree dump of the live bar): every tab is a labelled button ("App, Title"), value "Tab n of N", hint, and actions Detach / Remove / Move Left/Right / Close Window…; the "+" button is labelled.
+- Fixed: the panel exposed subrole AXSystemDialog (VoiceOver says "system dialog"); now AXWindow/AXFloatingWindow. The active tab now says "selected" in its value (the SwiftUI trait is not reliably exposed).
+- Open: owner listen-through with VoiceOver (optional).

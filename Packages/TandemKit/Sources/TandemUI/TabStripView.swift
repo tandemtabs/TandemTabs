@@ -120,7 +120,8 @@ struct TabStripView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.accessibilityLabel)
         .accessibilityValue(accessibilityValue(for: item, index: index))
-        .accessibilityAddTraits(model.activeTabID == item.id ? [.isButton, .isSelected] : .isButton)
+        // "selected" is spoken through the value: the SwiftUI trait is not reliably exposed by macOS AX.
+        .accessibilityAddTraits(.isButton)
         .accessibilityHint("Shows this window")
         .accessibilityAction { model.select(item.id) }
         .accessibilityAction(named: "Remove from Group") { model.remove(item.id) }
@@ -132,6 +133,7 @@ struct TabStripView: View {
 
     private func accessibilityValue(for item: TabItem, index: Int) -> String {
         var parts = ["Tab \(index + 1) of \(model.tabs.count)"]
+        if model.activeTabID == item.id { parts.append("selected") }
         if let status = item.status.localizedDescription { parts.append(status) }
         return parts.joined(separator: ", ")
     }
