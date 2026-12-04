@@ -52,3 +52,21 @@ private final class Flag: @unchecked Sendable {
     var value: Bool { lock.withLock { stored } }
     func set() { lock.withLock { stored = true } }
 }
+
+/// The Settings window is released on close (it held ~20 MB while closed).
+@MainActor
+@Suite struct SettingsWindowReleaseTests {
+    @Test func closingReleasesTheWindow() async throws {
+        _ = NSApplication.shared
+        let controller = SettingsWindowController {
+            SettingsView(appearance: TabBarAppearance(defaults: UserDefaults(suiteName: "SettingsWindowReleaseTests")!),
+                         autoMinimizeMinutes: .constant(5), autoMinimizeChoices: [5])
+        }
+        controller.show()
+        weak var window = controller.window
+        #expect(window != nil)
+        window?.close()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(controller.window == nil)
+    }
+}

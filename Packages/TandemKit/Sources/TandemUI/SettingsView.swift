@@ -125,9 +125,11 @@ public struct SettingsView: View {
 }
 
 /// The Settings window. TandemTabs is a menu-bar app, so opening it activates the app.
+/// The window and its SwiftUI content are released on close (about 20 MB that a rarely used
+/// window should not keep), and rebuilt on the next open.
 @MainActor
-public final class SettingsWindowController {
-    private var window: NSWindow?
+public final class SettingsWindowController: NSObject, NSWindowDelegate {
+    private(set) var window: NSWindow?
     private let makeView: @MainActor () -> SettingsView
 
     public init(makeView: @escaping @MainActor () -> SettingsView) {
@@ -142,6 +144,7 @@ public final class SettingsWindowController {
             window.title = "TandemTabs Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            window.delegate = self
             self.window = window
         }
         guard let window else { return }
@@ -162,5 +165,15 @@ public final class SettingsWindowController {
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        // Release after AppKit finishes closing; drop the SwiftUI tree with it.
+        DispatchQueue.main.async { [weak self] in
+            closing.contentViewController = nil
+            closing.delegate = nil
+            if self?.window === closing { self?.window = nil }
+        }
     }
 }

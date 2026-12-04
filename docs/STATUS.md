@@ -216,3 +216,10 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Owner: menu bar glyph too bold. Done: a thin-stroke tabs glyph matching SF Symbol weight, plus Settings → Menu Bar → "Menu bar icon: Tabs / Classic" (classic = the original `rectangle.stack`; UserDefaults `TTMenuBarIconStyle`). Unit 317/317 ×3.
 - Owner: icon too small and odd-looking. Done: the menu bar glyph is the "Solid" variant chosen by the owner from two mock-ups (22 × 17 pt, filled window with cut-out lines, selected tab joined, side tabs at 45 %).
 - Owner screenshot: the app icon showed tiny inside its square in Finder. Cause: render-icon.swift scaled every size below 1024 twice (bitmap size set to the 1024 canvas *and* a pixels/canvas scale). Fixed (72 dpi, one scale) and the AppIcon set regenerated; verified with NSWorkspace.icon(forFile:).
+
+## 2026-12-04: M5 manual checks passed; release signing decision; Settings memory fix
+- Owner ran the M5 manual environment checks (multiple displays, Spaces, sleep/wake, Stage Manager): passed.
+- Decision (owner): v0.1 ships without an Apple Developer ID. Builds are ad-hoc signed and not notarized; first launch needs System Settings → Privacy & Security → "Open Anyway". `scripts/build-release.sh` already ad-hoc signs when `DEVELOPER_ID_APPLICATION` is unset.
+- fix: the Settings window kept its window and SwiftUI tree alive after closing (live app at 36–37 MB, against 16 MB before opening it). `SettingsWindowController` is now the window delegate and drops the window and its content on close; the next open rebuilds them.
+- Tests: unit 318/318 ×3 (new `SettingsWindowReleaseTests`).
+- Open: re-measure the live footprint after opening and closing Settings (needs an app relaunch by the owner).
