@@ -348,7 +348,6 @@ extension GroupCoordinator {
     func forgetTab(_ tabID: GroupTab.ID) {
         bindings[tabID] = nil
         closeRequested.remove(tabID)
-        pendingRemovals.removeValue(forKey: tabID)?.task.cancel()
     }
 
     /// "Close Window…" (already confirmed by the user): asks the app to close the real window.
@@ -402,7 +401,6 @@ extension GroupCoordinator {
             return
         }
         bindings[tabID] = .bound(window)
-        pendingRemovals.removeValue(forKey: tabID)?.task.cancel()
         if let content = group.contentFrame { await syncFrames(groupID: group.id, target: content) }
         persist()
         refreshBars()

@@ -224,3 +224,14 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Tests: unit 318/318 ×3 (new `SettingsWindowReleaseTests`).
 - Live re-measure (owner opened and closed Settings): footprint 16 MB at launch → 34 MB after closing; idle CPU 0.0 %.
   `heap` shows no Settings window, hosting view or SettingsView left (only the 32-byte controller). Live malloc is ~10 MB, mostly process-wide system caches warmed by the first open (Swift metadata, ObjC method caches, CoreUI renditions, SF Symbol SVG data, font caches). `malloc_zone_pressure_relief` frees 0 bytes. These caches are loaded once per process and are not app objects; 34 MB is within the §11 budget (< 80 MB). Not pursued further (a separate Settings process would be needed to avoid them).
+
+## 2026-12-06: feat: closed apps lose their tabs; tab bar hands over without blinking (owner request)
+- ADR-0013. The owner chose "remove, with a grace period after launch".
+  - An app quitting removes its tabs at once (before: they stayed "disconnected").
+  - A closed window's tab is removed at once; the 750 ms close grace period is gone.
+  - 30 s after launch, tabs still unbound whose app is not running are removed. Tabs of a running app wait for their window as before.
+- Bar blink fix: closing the active window or quitting its app hands over to the group's next tab with the bar held up. A bar that lost the focus to an ungrouped window hides after 250 ms, not at once. This covers macOS moving the focus before the window is reported gone.
+- PROJECT_PLAN §4 updated.
+- Tests: unit 323/323 ×3. New: appQuitRemovesItsTabs, quittingTheActiveTabsAppHandsOverWithoutHidingTheBar, tabRebindsWhenItsWindowOpensAfterLaunch, launchSweepRemovesTabsOfAppsThatDidNotReopen, userClosingWindowRemovesTabImmediately, closingTheActiveWindowKeepsTheBarUp, focusLeavingTheGroupHidesTheBarAfterTheDelay. The ambiguous-relaunch and unbound-tab tests now restart TandemTabs instead of quitting the app.
+- Settings memory, second open/close (subagent): 34 → 44 MB footprint. `leaks`: 0 leaks. No Settings objects left. The typed heap is unchanged; untyped (non-object) allocations grew ~0.6 MB, and malloc fragmentation went from 48 % to 57 %. Open: check whether it levels off over more cycles.
+- Open: owner hands-on check: close a window and quit an app inside a group, and watch the bar.

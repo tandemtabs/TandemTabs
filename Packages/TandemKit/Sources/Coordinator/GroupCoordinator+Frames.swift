@@ -280,6 +280,7 @@ extension GroupCoordinator {
             orderingTasks[id] = nil
             fillRestoreFrames[id] = nil
             lastContentBounds[id] = nil
+            barHideTasks.removeValue(forKey: id)?.cancel()
         }
         updateBackgroundTimers()
         for group in workspace.groups {
@@ -287,12 +288,36 @@ extension GroupCoordinator {
             bar.update(group: group, statuses: statuses(for: group))
             bar.setFilled(isFilled(group.id))
             if shouldShowBar(for: group), let content = group.contentFrame {
+                barHideTasks.removeValue(forKey: group.id)?.cancel()
                 bar.show(aboveContentFrame: content)
             } else {
-                bar.hide()
+                hideBar(bar, of: group.id)
             }
         }
         onChange()
+    }
+
+    /// ADR-0013: when the focus went to an ungrouped window (or nowhere), the bar waits
+    /// `barHideDelay` before hiding, so a closing tab that hands over to the next one keeps it up.
+    /// Full screen and other groups hide it at once.
+    private func hideBar(_ bar: any TabBarHosting, of groupID: WindowGroup.ID) {
+        let delay = environment.barHideDelay
+        let focusIsElsewhereInTandem = focusedWindow.flatMap { tabID(boundTo: $0) } != nil
+            || focusedWindow.map { windows[$0]?.isFullscreen == true } == true
+        guard bar.isShown, delay > .zero, !focusIsElsewhereInTandem else {
+            barHideTasks.removeValue(forKey: groupID)?.cancel()
+            bar.hide()
+            return
+        }
+        guard barHideTasks[groupID] == nil else { return }
+        let sleep = environment.sleep
+        barHideTasks[groupID] = Task { [weak self] in
+            do { try await sleep(delay) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.barHideTasks[groupID] = nil
+            guard let group = self.workspace.group(withID: groupID), !self.shouldShowBar(for: group) else { return }
+            self.bars[groupID]?.hide()
+        }
     }
 
     func positionBar(for groupID: WindowGroup.ID) {

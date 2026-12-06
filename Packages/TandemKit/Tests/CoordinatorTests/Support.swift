@@ -19,6 +19,7 @@ final class FakeTabBar: TabBarHosting {
     private(set) var lastStatuses: [GroupTab.ID: TabStatus] = [:]
     private(set) var shownFrames: [CGRect] = []
     private(set) var keyboardNavigationRequests = 0
+    private(set) var hideCount = 0
 
     init(group: WindowGroup) {
         groupID = group.id
@@ -35,7 +36,10 @@ final class FakeTabBar: TabBarHosting {
         if shownFrames.last != contentFrame { shownFrames.append(contentFrame) }
     }
 
-    func hide() { isShown = false }
+    func hide() {
+        if isShown { hideCount += 1 }
+        isShown = false
+    }
     func beginKeyboardNavigation() { keyboardNavigationRequests += 1 }
     func close() { isShown = false; isClosed = true }
 }
@@ -95,6 +99,8 @@ final class Harness {
     var screen: CGRect?
     /// Off by default so other tests never see background tabs minimize (ADR-0012).
     let backgroundMinimizeDelay: Duration?
+    /// Bundle identifiers of running apps for the ADR-0013 launch sweep; nil = every app runs.
+    var runningApps: Set<String>?
 
     static let frame = CGRect(x: 240, y: 180, width: 1100, height: 720)
     static let barHeight = TabBarGeometry.barHeight
@@ -104,7 +110,8 @@ final class Harness {
     init(
         windows: [WindowDescriptor] = FakeWindowEngine.mockWindows,
         directory: URL? = nil,
-        closeGrace: Duration = .milliseconds(150),
+        launchGrace: Duration = .seconds(30),
+        barHideDelay: Duration = .zero,
         backgroundMinimizeDelay: Duration? = nil
     ) {
         self.backgroundMinimizeDelay = backgroundMinimizeDelay
@@ -112,10 +119,10 @@ final class Harness {
         self.directory = directory ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("CoordinatorTests-\(UUID().uuidString)", isDirectory: true)
         store = JSONStateStore(directory: self.directory)
-        coordinator = makeCoordinator(closeGrace: closeGrace)
+        coordinator = makeCoordinator(launchGrace: launchGrace, barHideDelay: barHideDelay)
     }
 
-    func makeCoordinator(closeGrace: Duration) -> GroupCoordinator {
+    func makeCoordinator(launchGrace: Duration, barHideDelay: Duration) -> GroupCoordinator {
         let sleeps = sleeps
         let environment = CoordinatorEnvironment(
             // `weak`, not `unowned`: coordinator tasks (grace timers, retries) can outlive the harness
@@ -131,7 +138,9 @@ final class Harness {
                 await sleeps.record(duration)
                 try await Task.sleep(for: duration / 50)
             },
-            closeGracePeriod: closeGrace,
+            launchGracePeriod: launchGrace,
+            isAppRunning: { [weak self] bundleID in self?.runningApps?.contains(bundleID) ?? true },
+            barHideDelay: barHideDelay,
             saveDelay: .milliseconds(20),
             backgroundMinimizeDelay: backgroundMinimizeDelay
         )

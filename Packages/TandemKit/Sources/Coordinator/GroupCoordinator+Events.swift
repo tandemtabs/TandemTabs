@@ -22,7 +22,7 @@ extension GroupCoordinator {
             }
 
         case let .disappeared(id):
-            handleDisappeared(id)
+            await handleDisappeared(id)
 
         case let .changed(descriptor, kind):
             await handleChanged(descriptor, kind: kind)
@@ -34,7 +34,7 @@ extension GroupCoordinator {
             unresponsivePIDs.remove(pid)
 
         case let .appTerminated(pid):
-            handleAppTerminated(pid)
+            await handleAppTerminated(pid)
 
         case let .appUnresponsive(pid):
             guard !unresponsivePIDs.contains(pid) else { return }
@@ -89,6 +89,9 @@ extension GroupCoordinator {
     /// The user (or the system) focused a window. A member that is not the active tab becomes
     /// the active tab, because the user brought it forward.
     private func handleFocused(_ id: WindowIdentifier?) async {
+        if let previous = focusedWindow, previous != id, tabID(boundTo: previous) != nil {
+            focusLeft = (previous, ContinuousClock.now)
+        }
         focusedWindow = id
         guard let id else { refreshBars(); return }
         unresponsivePIDs.remove(id.pid)
@@ -114,78 +117,83 @@ extension GroupCoordinator {
         scheduleBarOrdering(for: group.id)
     }
 
-    /// A window is gone. Closed windows lose their tab (after a grace period that lets an
-    /// `appTerminated` turn it into "disconnected" instead); windows we closed go immediately.
-    private func handleDisappeared(_ id: WindowIdentifier) {
+    /// A window is gone: its tab is removed at once (ADR-0013). If it was the window the user
+    /// was in, the group's next tab comes forward with the bar kept up.
+    private func handleDisappeared(_ id: WindowIdentifier) async {
+        let inUse = wasInUse(id)
+        forgetWindow(id)
+        guard let tabID = tabID(boundTo: id) else { refreshBars(); return }
+        let reference = workspace.allTabs.first { $0.id == tabID }?.reference
+        let name = reference.map { $0.lastKnownTitle.isEmpty ? $0.appDisplayName : "“\($0.lastKnownTitle)”" } ?? "A window"
+        await removeGoneTabs([tabID], inUse: inUse ? [tabID] : [], notice: "\(name) was closed, so its tab was removed.")
+    }
+
+    /// The app quit: its tabs are removed (ADR-0013). Its windows usually disappeared one by one
+    /// already; this catches any the engine did not report.
+    private func handleAppTerminated(_ pid: pid_t) async {
+        unresponsivePIDs.remove(pid)
+        var gone: [GroupTab.ID] = []
+        var inUse: Set<GroupTab.ID> = []
+        var appName: String?
+        for (tabID, state) in bindings {
+            guard case let .bound(id) = state, id.pid == pid else { continue }
+            gone.append(tabID)
+            if wasInUse(id) { inUse.insert(tabID) }
+            appName = appName ?? windows[id]?.appName
+        }
+        for id in windows.keys where id.pid == pid { forgetWindow(id) }
+        guard !gone.isEmpty else { refreshBars(); return }
+        let name = appName ?? "An app"
+        let count = gone.count == 1 ? "its tab was" : "its \(gone.count) tabs were"
+        await removeGoneTabs(gone, inUse: inUse, notice: "\(name) quit, so \(count) removed.")
+    }
+
+    /// Whether `id` is the window the user was in: focused now, or focused until less than a
+    /// second ago (macOS often moves the focus before the window or app is reported gone).
+    private func wasInUse(_ id: WindowIdentifier) -> Bool {
+        if focusedWindow == id { return true }
+        guard let left = focusLeft, left.window == id else { return false }
+        return ContinuousClock.now - left.at < .seconds(1)
+    }
+
+    /// Drops the runtime state of a window that no longer exists.
+    private func forgetWindow(_ id: WindowIdentifier) {
         windows[id] = nil
         hiddenNativeTabs.remove(id)
         minimizeFallback.remove(id)
         autoMinimized.remove(id)
         expectedFrames[id] = nil
-        let wasFocused = focusedWindow == id
-        if wasFocused { focusedWindow = nil }
-        guard let tabID = tabID(boundTo: id) else { return }
-        let title = workspace.allTabs.first { $0.id == tabID }?.reference.lastKnownTitle ?? ""
-
-        if closeRequested.contains(tabID) {
-            removeClosedTab(tabID, title: title, wasFocused: wasFocused)
-            return
-        }
-        bindings[tabID] = .disconnected
-        let grace = environment.closeGracePeriod
-        let sleep = environment.sleep
-        let task = Task { [weak self] in
-            do { try await sleep(grace) } catch { return }
-            guard let self, !Task.isCancelled, self.pendingRemovals[tabID] != nil else { return }
-            self.pendingRemovals[tabID] = nil
-            guard self.bindings[tabID] == .disconnected else { return }
-            self.removeClosedTab(tabID, title: title, wasFocused: wasFocused)
-        }
-        pendingRemovals[tabID] = (id.pid, task)
-        refreshBars()
+        if focusedWindow == id { focusedWindow = nil }
     }
 
-    /// Removes a closed window's tab. When that window had the focus and nothing else took it,
-    /// the group's next tab is shown so the group stays usable.
-    private func removeClosedTab(_ tabID: GroupTab.ID, title: String, wasFocused: Bool) {
-        guard let removal = try? workspace.removeTab(tabID) else { return }
-        forgetTab(tabID)
-        let name = title.isEmpty ? removal.tab.reference.appDisplayName : "“\(title)”"
-        post(.info, "\(name) was closed, so its tab was removed.")
-        persist()
-        refreshBars()
-        if wasFocused, !removal.groupDeleted, focusedWindow == nil, let next = removal.newActiveTabID {
-            Task { await selectTab(next) }
-        }
-    }
-
-    /// The app quit: its tabs stay, as "disconnected", and rebind when it relaunches (§4).
-    private func handleAppTerminated(_ pid: pid_t) {
-        unresponsivePIDs.remove(pid)
-        var affected = 0
-        for (tabID, entry) in pendingRemovals where entry.pid == pid {
-            entry.task.cancel()
-            pendingRemovals[tabID] = nil
-            affected += 1
-        }
-        for (tabID, state) in bindings {
-            if case let .bound(id) = state, id.pid == pid {
-                bindings[tabID] = .disconnected
-                affected += 1
+    /// Removes tabs whose window or app is gone (ADR-0013). For tabs in `inUse` whose group
+    /// survives, the group's new active tab is shown — unless the user has already moved to
+    /// another group — and the bar is held up meanwhile so it does not blink.
+    func removeGoneTabs(_ tabIDs: [GroupTab.ID], inUse: Set<GroupTab.ID>, notice: String) async {
+        var handOver: [WindowGroup.ID: GroupTab.ID] = [:]
+        for tabID in tabIDs {
+            guard let groupID = workspace.group(containing: tabID)?.id else { continue }
+            if inUse.contains(tabID) { beginSwitch(groupID) }
+            guard let removal = try? workspace.removeTab(tabID) else { continue }
+            forgetTab(tabID)
+            if removal.groupDeleted {
+                handOver[groupID] = nil
+                switchingGroups.remove(groupID)
+            } else if inUse.contains(tabID) || handOver[groupID] != nil, let next = removal.newActiveTabID {
+                handOver[groupID] = next
             }
         }
-        for id in windows.keys where id.pid == pid {
-            windows[id] = nil
-            hiddenNativeTabs.remove(id)
-            minimizeFallback.remove(id)
-            autoMinimized.remove(id)
-            if focusedWindow == id { focusedWindow = nil }
-        }
-        closeRequested = closeRequested.filter { bindings[$0] != .disconnected }
-        if affected > 0 {
-            post(.info, "An app with grouped windows quit. Its tabs reconnect when it opens those windows again.")
-        }
+        post(.info, notice)
+        persist()
         refreshBars()
+        let focusIsGrouped = focusedWindow.flatMap { tabID(boundTo: $0) } != nil
+        for (groupID, next) in handOver {
+            if !focusIsGrouped, boundWindow(of: next) != nil {
+                await selectTab(next)
+            } else {
+                endSwitch(groupID)
+            }
+        }
     }
 
     /// Keeps the persisted reference in step with the live window (title, frame, subrole, index).
@@ -199,6 +207,31 @@ extension GroupCoordinator {
         reference.windowIndexHint = descriptor.windowIndex ?? reference.windowIndexHint
         reference.sessionWindowHint = sessionWindowHint(for: descriptor.id) ?? reference.sessionWindowHint
         workspace.groups[loc.groupIndex].tabs[loc.tabIndex].reference = reference
+    }
+
+    // MARK: Launch sweep (ADR-0013)
+
+    /// Once, `launchGracePeriod` after launch: tabs that are still not bound and whose app is not
+    /// running are removed. Apps that restore their windows at login have time to do so.
+    func scheduleLaunchSweep() {
+        guard launchSweepTask == nil else { return }
+        let grace = environment.launchGracePeriod
+        let sleep = environment.sleep
+        launchSweepTask = Task { [weak self] in
+            do { try await sleep(grace) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            await self.removeTabsOfAppsNotRunning()
+        }
+    }
+
+    func removeTabsOfAppsNotRunning() async {
+        let gone = workspace.allTabs.filter {
+            boundWindow(of: $0.id) == nil && !environment.isAppRunning($0.reference.bundleIdentifier)
+        }
+        guard !gone.isEmpty else { return }
+        let names = Set(gone.map(\.reference.appDisplayName)).sorted().joined(separator: ", ")
+        let count = gone.count == 1 ? "its tab was" : "\(gone.count) tabs were"
+        await removeGoneTabs(gone.map(\.id), inUse: [], notice: "\(names) did not reopen, so \(count) removed.")
     }
 
     // MARK: Reconcile / resolve
@@ -239,11 +272,11 @@ extension GroupCoordinator {
     }
 
     /// Resolves unbound tabs (searching, disconnected, ambiguous) against the live windows, for one
-    /// app or (nil) all apps. Tabs waiting to be removed as closed are skipped. Newly bound windows
+    /// app or (nil) all apps. Newly bound windows
     /// are synced to their group frame; newly ambiguous tabs are surfaced, never guessed.
     func resolveUnboundTabs(bundleIdentifier: String?) async {
         let candidatesTabs = workspace.allTabs.filter { tab in
-            guard pendingRemovals[tab.id] == nil, boundWindow(of: tab.id) == nil else { return false }
+            guard boundWindow(of: tab.id) == nil else { return false }
             return bundleIdentifier == nil || tab.reference.bundleIdentifier == bundleIdentifier
         }
         guard !candidatesTabs.isEmpty else { refreshBars(); return }

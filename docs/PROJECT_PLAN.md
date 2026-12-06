@@ -170,9 +170,10 @@ NSWorkspace / AXObserver callbacks
 | Move/resize the group | Drag the tab bar, or resize the active window | Other members follow |
 | Dissolve a group | Context menu → "Ungroup All" | Restores the original frames |
 
-When a group member closes, its tab is removed with a subtle notice. When an
-app quits, its tabs move to a "disconnected" state and rebind automatically
-if the app relaunches and a matching window appears.
+When a group member closes, or its app quits, its tab is removed with a subtle
+notice, and the group's next tab comes forward without the bar blinking. After
+a TandemTabs launch, apps get 30 s to reopen their windows; tabs of apps that
+are still not running are then removed (ADR-0013).
 
 ---
 

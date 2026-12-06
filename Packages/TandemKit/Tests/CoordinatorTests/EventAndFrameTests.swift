@@ -203,21 +203,60 @@ private typealias W = FakeWindowEngine
 
     // MARK: App lifecycle and re-binding
 
-    @Test func appTerminationDisconnectsAndRelaunchRebinds() async throws {
-        let h = Harness(closeGrace: .milliseconds(100))
+    /// ADR-0013: quitting an app removes its tabs.
+    @Test func appQuitRemovesItsTabs() async throws {
+        let h = Harness()
         defer { h.cleanUp() }
         let groupID = try await h.startWithGroup(front: W.terminal)
-        let chromeTab = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        _ = try #require(await h.coordinator.addWindow(W.chromePR, to: groupID))
         let terminalTab = try #require(h.coordinator.group(groupID)?.tabs.first?.id)
         await h.coordinator.selectTab(terminalTab)
 
         await h.engine.simulateAppTerminated(W.chromeDocs.pid)
-        try await eventually { h.coordinator.binding(of: chromeTab) == .disconnected }
-        try await settle(.milliseconds(200)) // well past the close grace period
-        #expect(h.coordinator.group(groupID)?.tabs.count == 2)
-        #expect(h.bar(for: groupID)?.lastStatuses[chromeTab] == .disconnected)
+        try await eventually { h.coordinator.group(groupID)?.tabs.map(\.id) == [terminalTab] }
+        #expect(h.coordinator.notices.contains { $0.message.contains("was closed") || $0.message.contains("quit") })
+        #expect(h.coordinator.bindings.count == 1)
+    }
 
-        // Chrome relaunches with a new PID; its window reappears elsewhere.
+    /// ADR-0013: the active tab's app quits while the user is in it: the next tab comes forward
+    /// and the bar never hides, even when macOS moved the focus to another app first.
+    @Test func quittingTheActiveTabsAppHandsOverWithoutHidingTheBar() async throws {
+        let h = Harness(barHideDelay: .seconds(5))
+        defer { h.cleanUp() }
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        _ = try #require(await h.coordinator.addWindow(W.slack, to: groupID))
+        let terminalTab = try #require(h.coordinator.group(groupID)?.tabs.first?.id)
+        try await h.userFocus(W.slack)
+        let bar = try #require(h.bar(for: groupID))
+        #expect(bar.isShown)
+        let hidesBefore = bar.hideCount
+
+        await h.engine.simulateFocus(W.finder) // macOS activates another app first
+        await h.engine.simulateAppTerminated(W.slack.pid)
+        try await eventually { await h.engine.calls.last == .focus(W.terminal) }
+        #expect(h.coordinator.group(groupID)?.activeTabID == terminalTab)
+        try await eventually { h.coordinator.focusedWindow == W.terminal }
+        #expect(bar.isShown)
+        #expect(bar.hideCount == hidesBefore)
+    }
+
+    /// A tab that is not bound at launch (its window is not open yet) rebinds when the window
+    /// appears within the launch grace period.
+    @Test func tabRebindsWhenItsWindowOpensAfterLaunch() async throws {
+        let first = Harness()
+        let groupID = try await first.startWithGroup(front: W.terminal)
+        _ = try #require(await first.coordinator.addWindow(W.chromeDocs, to: groupID))
+        await first.coordinator.flush()
+        first.coordinator.stop()
+
+        let windows = FakeWindowEngine.mockWindows.filter { $0.bundleIdentifier != "com.google.Chrome" }
+        let h = Harness(windows: windows, directory: first.directory)
+        defer { h.cleanUp() }
+        await h.start()
+        let chromeTab = try #require(h.coordinator.group(groupID)?.tabs.last?.id)
+        #expect(h.coordinator.boundWindow(of: chromeTab) == nil)
+
         await h.engine.emit(.appLaunched(4242, bundleIdentifier: "com.google.Chrome"))
         let reopened = await h.engine.simulateWindowOpened(
             pid: 4242, bundleIdentifier: "com.google.Chrome", appName: "Google Chrome",
@@ -226,19 +265,23 @@ private typealias W = FakeWindowEngine
         try await eventually { h.coordinator.binding(of: chromeTab) == .bound(reopened.id) }
         await h.coordinator.waitForFrameSync()
         #expect(await h.engine.windows.first { $0.id == reopened.id }?.frame == Harness.content)
-        #expect(h.bar(for: groupID)?.lastStatuses[chromeTab] == nil)
     }
 
     @Test func ambiguousRelaunchIsSurfacedAndUserPicks() async throws {
-        let h = Harness()
+        let first = Harness()
+        let groupID = try await first.startWithGroup(front: W.terminal)
+        _ = try #require(await first.coordinator.addWindow(W.chromeDocs, to: groupID))
+        await first.coordinator.flush()
+        first.coordinator.stop()
+
+        let windows = FakeWindowEngine.mockWindows.filter { $0.bundleIdentifier != "com.google.Chrome" }
+        let h = Harness(windows: windows, directory: first.directory)
         defer { h.cleanUp() }
-        let groupID = try await h.startWithGroup(front: W.terminal)
-        let chromeTab = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
-        await h.engine.simulateAppTerminated(W.chromeDocs.pid)
-        try await eventually { h.coordinator.binding(of: chromeTab) == .disconnected }
+        await h.start()
+        let chromeTab = try #require(h.coordinator.group(groupID)?.tabs.last?.id)
 
         let far = CGRect(x: 0, y: 0, width: 400, height: 300)
-        let first = await h.engine.simulateWindowOpened(pid: 4243, bundleIdentifier: "com.google.Chrome", appName: "Google Chrome", title: "New Tab", frame: far)
+        let candidate = await h.engine.simulateWindowOpened(pid: 4243, bundleIdentifier: "com.google.Chrome", appName: "Google Chrome", title: "New Tab", frame: far)
         try await eventually {
             if case .ambiguous = h.coordinator.binding(of: chromeTab) { return true }
             return false
@@ -246,9 +289,34 @@ private typealias W = FakeWindowEngine
         #expect(h.coordinator.notices.last?.message.contains("could match") == true)
         #expect(h.bar(for: groupID)?.lastStatuses[chromeTab] == .ambiguous(candidates: 1))
 
-        await h.coordinator.bind(chromeTab, to: first.id)
-        #expect(h.coordinator.binding(of: chromeTab) == .bound(first.id))
-        #expect(await h.engine.windows.first { $0.id == first.id }?.frame == Harness.content)
+        await h.coordinator.bind(chromeTab, to: candidate.id)
+        #expect(h.coordinator.binding(of: chromeTab) == .bound(candidate.id))
+        #expect(await h.engine.windows.first { $0.id == candidate.id }?.frame == Harness.content)
+    }
+
+    /// ADR-0013: after the launch grace period, tabs of apps that are not running are removed;
+    /// tabs of running apps whose window is not open yet stay.
+    @Test func launchSweepRemovesTabsOfAppsThatDidNotReopen() async throws {
+        let first = Harness()
+        let groupID = try await first.startWithGroup(front: W.terminal)
+        _ = try #require(await first.coordinator.addWindow(W.chromeDocs, to: groupID))
+        _ = try #require(await first.coordinator.addWindow(W.slack, to: groupID))
+        await first.coordinator.flush()
+        first.coordinator.stop()
+
+        let windows = FakeWindowEngine.mockWindows.filter { $0.bundleIdentifier != "com.google.Chrome" && $0.id != W.slack }
+        let h = Harness(windows: windows, directory: first.directory, launchGrace: .seconds(10))
+        defer { h.cleanUp() }
+        let slackBundle = try #require(FakeWindowEngine.mockWindows.first { $0.id == W.slack }?.bundleIdentifier)
+        h.runningApps = ["com.apple.Terminal", slackBundle] // Chrome is not running
+        await h.start()
+        #expect(h.coordinator.group(groupID)?.tabs.count == 3) // nothing removed during the grace period
+        try await eventually { await h.sleeps.requests.contains(.seconds(10)) }
+
+        try await eventually { h.coordinator.group(groupID)?.tabs.count == 2 }
+        let left = h.coordinator.group(groupID)?.tabs.map(\.reference.bundleIdentifier)
+        #expect(left == ["com.apple.Terminal", slackBundle])
+        #expect(h.coordinator.notices.last?.message.contains("did not reopen") == true)
     }
 
     @Test func unresponsiveAppIsMarked() async throws {

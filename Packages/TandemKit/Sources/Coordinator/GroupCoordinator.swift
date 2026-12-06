@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import GroupManager
@@ -18,9 +19,15 @@ public struct CoordinatorEnvironment {
     public var sleep: @Sendable (Duration) async throws -> Void
     /// ADR-0005: re-order the bar at these offsets after every trigger.
     public var orderingSchedule: [Duration]
-    /// How long a disappeared window's tab waits for an `appTerminated` (which keeps it as
-    /// "disconnected") before it is removed as "closed".
-    public var closeGracePeriod: Duration
+    /// ADR-0013: after launch, how long apps get to reopen their windows before the tabs of apps
+    /// that are still not running are removed.
+    public var launchGracePeriod: Duration
+    /// Whether an app with this bundle identifier is running (ADR-0013 launch sweep).
+    public var isAppRunning: @MainActor (String) -> Bool
+    /// ADR-0013: a bar whose group lost the focus to an ungrouped window hides after this delay,
+    /// so a closing or quitting active tab can hand over to the next tab without the bar
+    /// blinking out and back. `.zero` hides at once.
+    public var barHideDelay: Duration
     /// Debounce for saving `state.json` (§5.3).
     public var saveDelay: Duration
     public var barHeight: CGFloat
@@ -42,7 +49,9 @@ public struct CoordinatorEnvironment {
         // all fire at once on wake.
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0, clock: .suspending) },
         orderingSchedule: [Duration] = CoordinatorEnvironment.defaultOrderingSchedule,
-        closeGracePeriod: Duration = .milliseconds(750),
+        launchGracePeriod: Duration = .seconds(30),
+        isAppRunning: @escaping @MainActor (String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty },
+        barHideDelay: Duration = .milliseconds(250),
         saveDelay: Duration = .milliseconds(500),
         barHeight: CGFloat = TabBarGeometry.barHeight,
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
@@ -54,7 +63,9 @@ public struct CoordinatorEnvironment {
         self.screenFrame = screenFrame
         self.sleep = sleep
         self.orderingSchedule = orderingSchedule
-        self.closeGracePeriod = closeGracePeriod
+        self.launchGracePeriod = launchGracePeriod
+        self.isAppRunning = isAppRunning
+        self.barHideDelay = barHideDelay
         self.saveDelay = saveDelay
         self.barHeight = barHeight
         self.ownProcessID = ownProcessID
@@ -132,8 +143,13 @@ public final class GroupCoordinator {
     /// Groups whose tab switch is in flight. Their bar stays shown and floating until the switch
     /// settles, so the transient "no focused window" between apps doesn't hide/re-show it (flicker).
     var switchingGroups: Set<WindowGroup.ID> = []
-    /// Tabs whose window disappeared, waiting `closeGracePeriod` before removal.
-    var pendingRemovals: [GroupTab.ID: (pid: pid_t, task: Task<Void, Never>)] = [:]
+    /// ADR-0013: removes, once after launch, the tabs of apps that did not reopen.
+    var launchSweepTask: Task<Void, Never>?
+    /// The grouped window that last lost the focus, and when, so a window that closes (or whose
+    /// app quits) right after macOS moved the focus away still hands over to its group's next tab.
+    var focusLeft: (window: WindowIdentifier, at: ContinuousClock.Instant)?
+    /// Bars waiting `barHideDelay` before hiding (ADR-0013).
+    var barHideTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
     /// Tabs whose window we asked the engine to close: removed as soon as it disappears.
     var closeRequested: Set<GroupTab.ID> = []
     /// Frames the coordinator set, to drop their echo if the engine reports them (§3.4).
@@ -187,6 +203,7 @@ public final class GroupCoordinator {
         }
         refreshBars()
         startEventLoop()
+        scheduleLaunchSweep()
     }
 
     /// Stops consuming events, cancels timers and closes every bar. Call `flush()` first on quit.
@@ -195,8 +212,10 @@ public final class GroupCoordinator {
         eventsTask = nil
         for task in orderingTasks.values { task.cancel() }
         orderingTasks.removeAll()
-        for entry in pendingRemovals.values { entry.task.cancel() }
-        pendingRemovals.removeAll()
+        launchSweepTask?.cancel()
+        launchSweepTask = nil
+        for task in barHideTasks.values { task.cancel() }
+        barHideTasks.removeAll()
         for task in frameSyncTasks.values { task.cancel() }
         frameSyncTasks.removeAll()
         for task in backgroundTimers.values { task.cancel() }

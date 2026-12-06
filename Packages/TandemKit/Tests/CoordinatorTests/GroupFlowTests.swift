@@ -151,12 +151,18 @@ private typealias W = FakeWindowEngine
     }
 
     @Test func selectingUnboundTabDoesNotFocusAnything() async throws {
-        let h = Harness()
+        let first = Harness()
+        let groupID = try await first.startWithGroup(front: W.terminal)
+        _ = try #require(await first.coordinator.addWindow(W.slack, to: groupID))
+        await first.coordinator.flush()
+        first.coordinator.stop()
+
+        // Restart with Slack running but its window not open yet.
+        let h = Harness(windows: FakeWindowEngine.mockWindows.filter { $0.id != W.slack }, directory: first.directory)
         defer { h.cleanUp() }
-        let groupID = try await h.startWithGroup(front: W.terminal)
-        let slackTab = try #require(await h.coordinator.addWindow(W.slack, to: groupID))
-        await h.engine.simulateAppTerminated(W.slack.pid)
-        try await eventually { h.coordinator.binding(of: slackTab) == .disconnected }
+        await h.start()
+        let slackTab = try #require(h.coordinator.group(groupID)?.tabs.last?.id)
+        #expect(h.coordinator.boundWindow(of: slackTab) == nil)
         await h.engine.resetCalls()
 
         await h.coordinator.selectTab(slackTab)
@@ -306,16 +312,43 @@ private typealias W = FakeWindowEngine
         try await eventually { await h.engine.calls.last == .focus(W.terminal) }
     }
 
-    @Test func userClosingWindowRemovesTabAfterGrace() async throws {
-        let h = Harness(closeGrace: .seconds(10)) // the test sleep scales this down to 200 ms
+    /// ADR-0013: a closed window's tab is removed at once.
+    @Test func userClosingWindowRemovesTabImmediately() async throws {
+        let h = Harness()
         defer { h.cleanUp() }
         let groupID = try await h.startWithGroup(front: W.terminal)
-        let chromeTab = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
         await h.engine.simulateWindowClosed(W.chromeDocs)
-        try await eventually { h.coordinator.binding(of: chromeTab) == .disconnected }
-        #expect(h.coordinator.group(groupID)?.tabs.count == 2) // still there during the grace period
         try await eventually { h.coordinator.group(groupID)?.tabs.count == 1 }
         #expect(h.coordinator.notices.last?.severity == .info)
+        #expect(h.coordinator.notices.last?.message.contains("closed") == true)
+    }
+
+    /// ADR-0013: closing the active tab's window hands over to the next tab; the bar stays up.
+    @Test func closingTheActiveWindowKeepsTheBarUp() async throws {
+        let h = Harness(barHideDelay: .seconds(5))
+        defer { h.cleanUp() }
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        try await h.userFocus(W.chromeDocs)
+        let bar = try #require(h.bar(for: groupID))
+        let hidesBefore = bar.hideCount
+
+        await h.engine.simulateFocus(nil)
+        await h.engine.simulateWindowClosed(W.chromeDocs)
+        try await eventually { h.coordinator.focusedWindow == W.terminal }
+        #expect(bar.isShown)
+        #expect(bar.hideCount == hidesBefore)
+    }
+
+    /// Switching to an ungrouped window still hides the bar, after `barHideDelay`.
+    @Test func focusLeavingTheGroupHidesTheBarAfterTheDelay() async throws {
+        let h = Harness(barHideDelay: .milliseconds(500)) // the test sleep scales this to 10 ms
+        defer { h.cleanUp() }
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        let bar = try #require(h.bar(for: groupID))
+        try await h.userFocus(W.finder)
+        try await eventually { !bar.isShown }
     }
 
     @Test func ungroupRestoresEveryFrame() async throws {
