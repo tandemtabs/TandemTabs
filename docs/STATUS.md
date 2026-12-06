@@ -235,3 +235,11 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Tests: unit 323/323 ×3. New: appQuitRemovesItsTabs, quittingTheActiveTabsAppHandsOverWithoutHidingTheBar, tabRebindsWhenItsWindowOpensAfterLaunch, launchSweepRemovesTabsOfAppsThatDidNotReopen, userClosingWindowRemovesTabImmediately, closingTheActiveWindowKeepsTheBarUp, focusLeavingTheGroupHidesTheBarAfterTheDelay. The ambiguous-relaunch and unbound-tab tests now restart TandemTabs instead of quitting the app.
 - Settings memory, second open/close (subagent): 34 → 44 MB footprint. `leaks`: 0 leaks. No Settings objects left. The typed heap is unchanged; untyped (non-object) allocations grew ~0.6 MB, and malloc fragmentation went from 48 % to 57 %. Open: check whether it levels off over more cycles.
 - Open: owner hands-on check: close a window and quit an app inside a group, and watch the bar.
+
+## 2026-12-06: Settings memory, measured: keep the window (reverts the release-on-close fix)
+- Probe (12 open/close cycles of the real SettingsWindowController in a test process, phys_footprint):
+  - Release on close: 6.9 → 24.9 after the first open → 31.1 MB after 12 cycles (still creeping).
+  - Keep and reuse: 6.9 → 26.7 after the first open → 27.6 MB after 12 cycles (flat).
+- First-open cost by content: empty NSWindow +3.8 MB; SwiftUI Text +5.9; SwiftUI grouped Form (2 pickers + toggle) +12.0; ColorPicker form +8.7; SettingsView +18.6. The cost is mostly SwiftUI form controls, and releasing the window does not return it.
+- Done: `SettingsWindowController` keeps the window again (no delegate); test `SettingsWindowReuseTests`. Unit 323/323 ×3.
+- Option not taken: an AppKit-native Settings (NSStackView, NSSegmentedControl, NSPopUpButton, NSColorWell) could likely cut the first-open cost. That is an estimate, not measured.

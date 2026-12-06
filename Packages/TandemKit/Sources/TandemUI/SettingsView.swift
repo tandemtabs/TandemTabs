@@ -125,10 +125,11 @@ public struct SettingsView: View {
 }
 
 /// The Settings window. TandemTabs is a menu-bar app, so opening it activates the app.
-/// The window and its SwiftUI content are released on close (about 20 MB that a rarely used
-/// window should not keep), and rebuilt on the next open.
+/// The window is kept after it closes and reused. Measured over 12 open/close cycles: the first
+/// open costs ~19 MB either way (mostly SwiftUI form controls); releasing the window on close
+/// saved nothing and crept up ~6 MB more than keeping it (31.1 vs 27.6 MB).
 @MainActor
-public final class SettingsWindowController: NSObject, NSWindowDelegate {
+public final class SettingsWindowController {
     private(set) var window: NSWindow?
     private let makeView: @MainActor () -> SettingsView
 
@@ -144,7 +145,6 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
             window.title = "TandemTabs Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.delegate = self
             self.window = window
         }
         guard let window else { return }
@@ -165,15 +165,5 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
-    }
-
-    public func windowWillClose(_ notification: Notification) {
-        guard let closing = notification.object as? NSWindow, closing === window else { return }
-        // Release after AppKit finishes closing; drop the SwiftUI tree with it.
-        DispatchQueue.main.async { [weak self] in
-            closing.contentViewController = nil
-            closing.delegate = nil
-            if self?.window === closing { self?.window = nil }
-        }
     }
 }
