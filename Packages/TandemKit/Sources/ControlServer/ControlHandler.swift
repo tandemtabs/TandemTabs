@@ -125,6 +125,25 @@ public final class ControlHandler {
             let on = try boolean(p, "on")
             if on != coordinator.isFilled(groupID) { await coordinator.toggleFillScreen(groupID) }
             return groupResult(groupID)
+        case "groups.split":
+            let tabID = try tab(p)
+            let partner = try p["with"].map { _ in try resolve(try string(p, "with"), in: coordinator.workspace.allTabs.map(\.id), kind: "tab") { $0 } }
+            guard let groupID = coordinator.workspace.group(containing: tabID)?.id else { throw ControlError.notFound("tab") }
+            if let partner, coordinator.workspace.group(containing: partner)?.id != groupID {
+                throw ControlError.badParams("`with` must be a tab in the same group")
+            }
+            await coordinator.showSideBySide(tabID, with: partner)
+            guard coordinator.isSplit(groupID) else { throw failure("show the tabs side by side") }
+            if let ratio = p["ratio"]?.double {
+                coordinator.setSplitRatio(groupID, ratio)
+                if let content = coordinator.group(groupID)?.contentFrame { coordinator.setGroupContentFrame(groupID, to: content) }
+                await coordinator.waitForFrameSync()
+            }
+            return groupResult(groupID)
+        case "groups.unsplit":
+            let groupID = try group(p)
+            await coordinator.endSideBySide(groupID)
+            return groupResult(groupID)
         case "groups.ungroup":
             let groupID = try group(p)
             await coordinator.ungroup(groupID)
@@ -248,6 +267,7 @@ public final class ControlHandler {
             "name": group.name.map(JSONValue.string) ?? .null,
             "frame": json(group.contentFrame),
             "filled": .bool(coordinator.isFilled(group.id)),
+            "split": group.split.map { .object(["left": .string($0.leading.uuidString), "right": .string($0.trailing.uuidString), "ratio": .number($0.ratio)]) } ?? .null,
             "activeTab": group.activeTabID.map { .string($0.uuidString) } ?? .null,
             "current": .bool(coordinator.currentGroupID == group.id),
             "tabs": .array(group.tabs.map { tab in

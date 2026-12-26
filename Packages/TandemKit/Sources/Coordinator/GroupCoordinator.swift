@@ -161,6 +161,8 @@ public final class GroupCoordinator {
     var liveDragWatchers: [WindowGroup.ID: Task<Void, Never>] = [:]
     /// ADR-0014: windows being taken out of native full screen.
     var fullscreenConversions: [WindowIdentifier: Task<Void, Never>] = [:]
+    /// ADR-0016: the tab that was active before the current one, per group (⌃⌥S partner).
+    var previousActiveTabs: [WindowGroup.ID: GroupTab.ID] = [:]
     /// ADR-0014: the green button on a grouped window fills the screen with the group instead of
     /// native full screen. The app sets the user's choice.
     public var fullscreenFillsGroup = true

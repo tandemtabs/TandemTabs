@@ -111,9 +111,17 @@ extension GroupCoordinator {
         if group.activeTabID != tabID {
             beginSwitch(group.id)
             let previous = group.activeTabID.flatMap(boundWindow(of:))
+            noteActiveTabChange(in: group.id, from: group.activeTabID, to: tabID)
             try? workspace.selectTab(tabID)
-            if let content = group.contentFrame, let frame = windows[id]?.frame,
-               windows[id]?.isFullscreen != true, !FrameMath.approximatelyEqual(content, frame) {
+            let inSplit = group.split?.contains(tabID) == true
+            if group.split != nil, !inSplit, let index = workspace.groups.firstIndex(where: { $0.id == group.id }) {
+                workspace.groups[index].split = nil // another tab came forward: side by side ends (ADR-0016)
+                trace("split.end", ["group": group.id.short, "reason": "focus"])
+            }
+            if inSplit {
+                // Focus moved between the panes; nothing moves.
+            } else if let content = group.contentFrame, let frame = windows[id]?.frame,
+               windows[id]?.isFullscreen != true, group.split != nil || !FrameMath.approximatelyEqual(content, frame) {
                 await syncFrames(groupID: group.id, target: content)
             }
             if let previous, previous != id, minimizesWhenInactive(previous) {
@@ -179,12 +187,15 @@ extension GroupCoordinator {
     /// another group — and the bar is held up meanwhile so it does not blink.
     func removeGoneTabs(_ tabIDs: [GroupTab.ID], inUse: Set<GroupTab.ID>, notice: String) async {
         var handOver: [WindowGroup.ID: GroupTab.ID] = [:]
+        var endedSplits: Set<WindowGroup.ID> = []
         for tabID in tabIDs {
             guard let groupID = workspace.group(containing: tabID)?.id else { continue }
             if inUse.contains(tabID) { beginSwitch(groupID) }
             guard let removal = try? workspace.removeTab(tabID) else { continue }
             forgetTab(tabID)
+            if removal.endedSplit, !removal.groupDeleted { endedSplits.insert(groupID) }
             if removal.groupDeleted {
+                endedSplits.remove(groupID)
                 handOver[groupID] = nil
                 switchingGroups.remove(groupID)
             } else if inUse.contains(tabID) || handOver[groupID] != nil, let next = removal.newActiveTabID {
@@ -194,6 +205,10 @@ extension GroupCoordinator {
         post(.info, notice)
         persist()
         refreshBars()
+        // The pane left behind takes the whole group frame again (ADR-0016).
+        for groupID in endedSplits {
+            if let content = workspace.group(withID: groupID)?.contentFrame { setGroupContentFrame(groupID, to: content) }
+        }
         let focusIsGrouped = focusedWindow.flatMap { tabID(boundTo: $0) } != nil
         for (groupID, next) in handOver {
             if !focusIsGrouped, boundWindow(of: next) != nil {

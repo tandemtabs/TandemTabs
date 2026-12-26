@@ -96,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 action: #selector(toggleFillScreen), keyEquivalent: "f")
         fill.keyEquivalentModifierMask = [.control, .option]
         fill.isEnabled = target != nil
+        let split = target.map(app.coordinator.isSplit) ?? false
+        let sideBySide = menu.addItem(withTitle: split ? "End Side by Side" : "Show Side by Side",
+                                      action: #selector(toggleSideBySide), keyEquivalent: "s")
+        sideBySide.keyEquivalentModifierMask = [.control, .option]
+        sideBySide.isEnabled = target.flatMap { app.coordinator.workspace.group(withID: $0) }.map { $0.tabs.count >= 2 } ?? false
         menu.addItem(autoMinimizeItem())
         let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
         ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
@@ -218,6 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleFillScreen() {
         Task { await app.coordinator.toggleFillScreen() }
+    }
+
+    @objc private func toggleSideBySide() {
+        Task { await app.coordinator.toggleSideBySide() }
     }
 
     @objc private func ungroupAll() {

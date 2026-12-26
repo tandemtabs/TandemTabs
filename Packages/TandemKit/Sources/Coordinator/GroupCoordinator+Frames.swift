@@ -64,7 +64,10 @@ extension GroupCoordinator {
         guard let group = workspace.group(withID: groupID) else {
             return FrameSyncResult(contentFrame: target, failed: [])
         }
-        let members = frameManagedMembers(of: group)
+        let allMembers = frameManagedMembers(of: group)
+        // ADR-0016: split panes take their own frames after the content frame is settled.
+        let panes = allMembers.filter { group.split != nil && isSplitPane($0) }
+        let members = allMembers.filter { !panes.contains($0) }
         var actual: [WindowIdentifier: CGRect] = [:]
         var failed: Set<WindowIdentifier> = []
 
@@ -114,6 +117,13 @@ extension GroupCoordinator {
 
         if let index = workspace.groups.firstIndex(where: { $0.id == groupID }) {
             workspace.groups[index].contentFrame = negotiated
+        }
+        if let current = workspace.group(withID: groupID) {
+            for id in panes {
+                let frame = targetFrame(for: id, in: current, content: negotiated)
+                if let existing = windows[id]?.frame, FrameMath.approximatelyEqual(existing, frame) { continue }
+                if await applyFrame(frame, to: id) == nil { failed.insert(id) }
+            }
         }
         lastContentBounds[groupID] = contentBounds(for: negotiated)
         return FrameSyncResult(contentFrame: negotiated, failed: failed)
@@ -190,8 +200,21 @@ extension GroupCoordinator {
             return
         }
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID),
-              group.activeTabID == tabID, !descriptor.isMinimized, !descriptor.isFullscreen
+              !descriptor.isMinimized, !descriptor.isFullscreen
         else { return }
+        if group.split?.contains(tabID) == true {
+            // ADR-0016: a pane moved (the group moves) or was resized (the divider follows).
+            guard let change = splitLayoutChange(for: descriptor) else { return }
+            fillRestoreFrames[group.id] = nil
+            setSplitRatio(group.id, change.ratio)
+            if environment.isMouseButtonDown() || liveDragWatchers[group.id] != nil {
+                followLiveDrag(group.id, active: id, frame: change.content)
+            } else {
+                setGroupContentFrame(group.id, to: change.content)
+            }
+            return
+        }
+        guard group.activeTabID == tabID else { return }
         if let content = group.contentFrame, FrameMath.approximatelyEqual(content, descriptor.frame) { return }
         fillRestoreFrames[group.id] = nil
         if environment.isMouseButtonDown() || liveDragWatchers[group.id] != nil {
@@ -373,6 +396,8 @@ extension GroupCoordinator {
         }
         intents.moveGroup = { [weak self] translation, ended in self?.moveGroup(groupID, by: translation, ended: ended) }
         intents.toggleFillScreen = { [weak self] in Task { await self?.toggleFillScreen(groupID) } }
+        intents.showSideBySide = { [weak self] tabID in Task { await self?.showSideBySide(tabID) } }
+        intents.endSideBySide = { [weak self] in Task { await self?.endSideBySide(groupID) } }
         intents.setMinimizesInactiveTabs = { [weak self] enabled in
             Task { await self?.setMinimizesInactiveTabs(groupID, enabled) }
         }

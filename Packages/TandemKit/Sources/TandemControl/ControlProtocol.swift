@@ -87,6 +87,13 @@ public enum ControlProtocol {
         Method(name: "groups.fillScreen", summary: "Fill the group's screen (on) or restore its earlier size (off).", params: [
             ("group", "string", "Group id.", true), ("on", "boolean", "true = fill, false = restore.", true),
         ], mutates: true),
+        Method(name: "groups.split", summary: "Show two tabs of a group side by side: `tab` on the right (focused), `with` (default: the active or previous tab) on the left. Selecting a third tab ends it.", params: [
+            ("tab", "string", "Tab id for the right pane.", true), ("with", "string", "Tab id for the left pane.", false),
+            ("ratio", "number", "Left pane width as a fraction, 0.15–0.85 (default 0.5).", false),
+        ], mutates: true),
+        Method(name: "groups.unsplit", summary: "End side by side: both windows take the whole group frame again.", params: [
+            ("group", "string", "Group id.", true),
+        ], mutates: true),
         Method(name: "groups.ungroup", summary: "Dissolve a group; every window gets its original frame back.", params: [
             ("group", "string", "Group id.", true),
         ], mutates: true),

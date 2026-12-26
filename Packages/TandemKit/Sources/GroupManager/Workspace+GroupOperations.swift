@@ -26,8 +26,11 @@ public struct TabRemoval: Sendable, Equatable {
     public var groupDeleted: Bool
     /// The group's active tab after the removal (nil when the group was deleted).
     public var newActiveTabID: GroupTab.ID?
+    /// ADR-0016: the tab was one side of a split, which ended with it.
+    public var endedSplit: Bool
 
-    public init(tab: GroupTab, groupID: WindowGroup.ID, groupDeleted: Bool, newActiveTabID: GroupTab.ID?) {
+    public init(tab: GroupTab, groupID: WindowGroup.ID, groupDeleted: Bool, newActiveTabID: GroupTab.ID?, endedSplit: Bool = false) {
+        self.endedSplit = endedSplit
         self.tab = tab
         self.groupID = groupID
         self.groupDeleted = groupDeleted
@@ -156,10 +159,14 @@ extension Workspace {
             return TabRemoval(tab: tab, groupID: group.id, groupDeleted: true, newActiveTabID: nil)
         }
         if group.activeTabID == tabID || !group.tabs.contains(where: { $0.id == group.activeTabID }) {
-            group.activeTabID = group.tabs[min(loc.tabIndex, group.tabs.count - 1)].id
+            // The other side of a split stays in front when one side leaves.
+            let partner = group.split.flatMap { $0.contains(tabID) ? ($0.leading == tabID ? $0.trailing : $0.leading) : nil }
+            group.activeTabID = partner ?? group.tabs[min(loc.tabIndex, group.tabs.count - 1)].id
         }
+        let endedSplit = group.split?.contains(tabID) == true
+        if endedSplit { group.split = nil }
         groups[loc.groupIndex] = group
-        return TabRemoval(tab: tab, groupID: group.id, groupDeleted: false, newActiveTabID: group.activeTabID)
+        return TabRemoval(tab: tab, groupID: group.id, groupDeleted: false, newActiveTabID: group.activeTabID, endedSplit: endedSplit)
     }
 
     // MARK: Move

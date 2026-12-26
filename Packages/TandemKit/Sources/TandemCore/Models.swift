@@ -27,6 +27,8 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
     /// ADR-0012: true = background tabs are minimized (only the selected tab shows in Mission
     /// Control). nil/false = background tabs stay stacked behind the selected one (ADR-0004).
     public var minimizesInactiveTabs: Bool?
+    /// ADR-0016: two tabs shown side by side in the group's frame. nil = one tab at a time.
+    public var split: SplitLayout?
 
     public init(
         id: UUID = UUID(),
@@ -35,7 +37,8 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
         activeTabID: GroupTab.ID? = nil,
         contentFrame: CGRect? = nil,
         displayHint: DisplayHint? = nil,
-        minimizesInactiveTabs: Bool? = nil
+        minimizesInactiveTabs: Bool? = nil,
+        split: SplitLayout? = nil
     ) {
         self.id = id
         self.name = name
@@ -44,6 +47,35 @@ public struct WindowGroup: Identifiable, Codable, Sendable, Equatable {
         self.contentFrame = contentFrame
         self.displayHint = displayHint
         self.minimizesInactiveTabs = minimizesInactiveTabs
+        self.split = split
+    }
+}
+
+/// ADR-0016: side-by-side tabs. `leading` takes the left part of the content frame (`ratio` of
+/// its width), `trailing` the rest.
+public struct SplitLayout: Codable, Sendable, Equatable, Hashable {
+    public var leading: GroupTab.ID
+    public var trailing: GroupTab.ID
+    /// Width of the leading pane as a fraction of the content width.
+    public var ratio: Double
+
+    public static let ratioRange: ClosedRange<Double> = 0.15...0.85
+
+    public init(leading: GroupTab.ID, trailing: GroupTab.ID, ratio: Double = 0.5) {
+        self.leading = leading
+        self.trailing = trailing
+        self.ratio = min(max(ratio, Self.ratioRange.lowerBound), Self.ratioRange.upperBound)
+    }
+
+    public var tabIDs: [GroupTab.ID] { [leading, trailing] }
+    public func contains(_ tabID: GroupTab.ID) -> Bool { tabID == leading || tabID == trailing }
+
+    /// The two pane frames inside `content` (top-left coordinates), whole points.
+    public func paneFrames(in content: CGRect) -> (leading: CGRect, trailing: CGRect) {
+        let leadingWidth = (content.width * ratio).rounded()
+        let leading = CGRect(x: content.minX, y: content.minY, width: leadingWidth, height: content.height)
+        let trailing = CGRect(x: content.minX + leadingWidth, y: content.minY, width: content.width - leadingWidth, height: content.height)
+        return (leading, trailing)
     }
 }
 

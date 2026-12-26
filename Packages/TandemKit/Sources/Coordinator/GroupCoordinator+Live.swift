@@ -37,8 +37,9 @@ extension GroupCoordinator {
         while let frame = liveFollowFrames.removeValue(forKey: groupID) {
             guard let group = workspace.group(withID: groupID) else { break }
             for id in frameManagedMembers(of: group) where id != active {
-                if let current = windows[id]?.frame, FrameMath.approximatelyEqual(current, frame) { continue }
-                _ = await applyFrame(frame, to: id, action: "move a grouped window with the group")
+                let target = targetFrame(for: id, in: group, content: frame)
+                if let current = windows[id]?.frame, FrameMath.approximatelyEqual(current, target) { continue }
+                _ = await applyFrame(target, to: id, action: "move a grouped window with the group")
             }
         }
         liveFollowTasks[groupID] = nil
@@ -48,7 +49,10 @@ extension GroupCoordinator {
         if let task = liveFollowTasks[groupID] { await task.value }
         liveDragWatchers[groupID] = nil
         trace("drag.end", ["group": groupID.short, "frame": diag(windows[active]?.frame)])
-        guard let frame = windows[active]?.frame ?? workspace.group(withID: groupID)?.contentFrame else { return }
+        // A split group's content frame spans both panes; otherwise the dragged window is the frame.
+        let group = workspace.group(withID: groupID)
+        let dragged = group?.split == nil ? windows[active]?.frame : nil
+        guard let frame = dragged ?? group?.contentFrame else { return }
         setGroupContentFrame(groupID, to: frame)
         await waitForFrameSync()
     }

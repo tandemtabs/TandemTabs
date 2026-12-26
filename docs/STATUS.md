@@ -273,3 +273,14 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Open:
   - Integration tests could not be completed: the screen locked mid-run (BudgetTests skipped "screen is locked"; engine discovery returns cached state while locked).
   - The first run aborted with "freed pointer was not the last allocation" (Swift async allocator) during `focusSelectsTheRequestedWindow`. Re-run when unlocked, and compare against 1dca5b1 to see whether it predates tonight's changes.
+
+## 2026-12-26: feat: split view, two tabs side by side (owner request)
+- ADR-0016. `WindowGroup.split` (TandemCore, optional). Start it from the tab menu ("Show Side by Side…"), with ⌃⌥S (current + previous tab), from the menu bar, or over control with `groups.split` / `groups.unsplit`.
+- While split, both panes are visible and highlighted in the bar, and switching between them moves nothing. Panes are never minimized as background tabs.
+- Resizing and moving:
+  - Resizing a pane moves the divider.
+  - Moving a pane moves the group.
+  - Live drags follow (ADR-0014).
+- Selecting a third tab, closing or removing a pane, or End Side by Side returns the group to one window at a time.
+- Tests: unit 346/346 ×3. New: SplitViewTests (10) and ControlTests.splitsAndUnsplitsAGroup. The hotkey count is now 16.
+- Not run on the real app yet. The owner should try it: right-click a tab → Show Side by Side with Current Tab.

@@ -188,8 +188,16 @@ extension GroupCoordinator {
         if windows[window]?.isMinimized == true {
             guard await restoreFromMinimized(window) else { endSwitch(groupID); return }
         }
+        // ADR-0016: picking a pane only moves the focus; picking another tab ends side by side.
+        let inSplit = group.split?.contains(tabID) == true
+        if group.split != nil, !inSplit, let index = workspace.groups.firstIndex(where: { $0.id == groupID }) {
+            workspace.groups[index].split = nil
+            trace("split.end", ["group": groupID.short, "reason": "select"])
+        }
         let isFullscreen = windows[window]?.isFullscreen == true
-        if isFullscreen {
+        if inSplit {
+            // Already in place.
+        } else if isFullscreen {
             post(.info, "\(subject(for: window)) is in full screen, which a group cannot contain. It is shown but not resized.")
         } else if !hiddenNativeTabs.contains(window), let content = workspace.group(withID: groupID)?.contentFrame {
             await syncFrames(groupID: groupID, target: content, incoming: window)
@@ -205,6 +213,7 @@ extension GroupCoordinator {
         unresponsivePIDs.remove(window.pid)
         hiddenNativeTabs.remove(window)
         focusedWindow = window
+        noteActiveTabChange(in: groupID, from: group.activeTabID, to: tabID)
         try? workspace.selectTab(tabID)
         if let previousActive, previousActive != window, minimizesWhenInactive(previousActive) {
             await minimizeForFallback(previousActive)
@@ -254,6 +263,7 @@ extension GroupCoordinator {
     /// True when this window is minimized while its tab is not selected: it cannot fit the group
     /// (ADR-0004 fallback) or its group minimizes background tabs (ADR-0012).
     func minimizesWhenInactive(_ id: WindowIdentifier) -> Bool {
+        if isSplitPane(id) { return false } // both panes stay on screen (ADR-0016)
         if minimizeFallback.contains(id) { return true }
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) else { return false }
         return group.minimizesInactiveTabs == true
@@ -267,7 +277,7 @@ extension GroupCoordinator {
         let active = group.activeTabID.flatMap(boundWindow(of:))
         var restored = false
         for tab in group.tabs {
-            guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil else { continue }
+            guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil, !isSplitPane(window) else { continue }
             if enabled {
                 if windows[window]?.isMinimized != true { await minimizeForFallback(window) }
             } else if !minimizeFallback.contains(window), windows[window]?.isMinimized == true {
@@ -318,6 +328,9 @@ extension GroupCoordinator {
         forgetTab(tabID)
         persist()
         refreshBars()
+        if removal.endedSplit, !removal.groupDeleted, let content = workspace.group(withID: removal.groupID)?.contentFrame {
+            setGroupContentFrame(removal.groupID, to: content) // the other pane fills the group (ADR-0016)
+        }
 
         if let window {
             await releaseWindow(window, to: removal.tab.preGroupFrame.map(frame) ?? removal.tab.reference.lastKnownFrame.map(frame))
@@ -418,6 +431,7 @@ extension GroupCoordinator {
         case .nextTab: await selectAdjacentTab(offset: 1)
         case let .selectTab(number): await selectTab(number: number)
         case .toggleFillScreen: await toggleFillScreen()
+        case .toggleSideBySide: await toggleSideBySide()
         case .focusTabBar: focusTabBar()
         }
     }

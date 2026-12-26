@@ -93,6 +93,28 @@ private func id(_ w: WindowIdentifier) -> JSONValue { .string(w.shortID) }
         #expect((await engine.windows.first { $0.id == W.terminal }?.frame.minX ?? 0) >= 1440)
     }
 
+    @Test func splitsAndUnsplitsAGroup() async throws {
+        let (handler, coordinator, engine) = await makeHandler()
+        defer { coordinator.stop() }
+        let created = await handler.handle(.init(id: 1, method: "groups.create", params: ["windows": [id(W.terminal), id(W.chromeDocs)]]))
+        let group = try #require(created.result?["id"]?.string)
+        let tabs = try #require(created.result?["tabs"]?.array)
+        let left = try #require(tabs[0]["id"]?.string), right = try #require(tabs[1]["id"]?.string)
+
+        let split = await handler.handle(.init(id: 2, method: "groups.split", params: ["tab": .string(right), "with": .string(left), "ratio": 0.3]))
+        #expect(split.error == nil, "\(String(describing: split.error))")
+        #expect(split.result?["split"]?["left"]?.string == left)
+        #expect(split.result?["split"]?["ratio"]?.double == 0.3)
+        let groupID = try #require(UUID(uuidString: group))
+        let content = try #require(coordinator.group(groupID)?.contentFrame)
+        let leftFrame = try #require(await engine.windows.first { $0.id == W.terminal }?.frame)
+        #expect(abs(leftFrame.width - (content.width * 0.3).rounded()) < 1)
+
+        let unsplit = await handler.handle(.init(id: 3, method: "groups.unsplit", params: ["group": .string(group)]))
+        #expect(unsplit.result?["split"] == .null)
+        #expect(await engine.windows.first { $0.id == W.terminal }?.frame == content)
+    }
+
     @Test func reportsErrorsClearly() async throws {
         let (handler, coordinator, _) = await makeHandler()
         defer { coordinator.stop() }

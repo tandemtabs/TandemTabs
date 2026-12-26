@@ -114,6 +114,7 @@ struct TabStripView: View {
             item: item,
             icon: icons.icon(forBundleIdentifier: item.bundleIdentifier),
             isActive: model.activeTabID == item.id,
+            isOtherPane: model.activeTabID != item.id && model.splitTabIDs.contains(item.id),
             isKeyboardFocused: isFocused && model.isKeyboardNavigating && model.keyboardFocusedTabID == item.id,
             isDragged: isDragged,
             isDetaching: isDetaching,
@@ -147,6 +148,7 @@ struct TabStripView: View {
     private func accessibilityValue(for item: TabItem, index: Int) -> String {
         var parts = ["Tab \(index + 1) of \(model.tabs.count)"]
         if model.activeTabID == item.id { parts.append("selected") }
+        if model.splitTabIDs.contains(item.id) { parts.append("side by side") }
         if let status = item.status.localizedDescription { parts.append(status) }
         return parts.joined(separator: ", ")
     }
@@ -170,6 +172,14 @@ struct TabStripView: View {
 
     @ViewBuilder
     private func tabMenuItems(_ item: TabItem) -> some View {
+        if model.splitTabIDs.contains(item.id) {
+            Button("End Side by Side") { model.endSideBySide() }
+        } else if model.tabs.count >= 2, model.activeTabID != item.id || model.isSplit == false {
+            Button(model.activeTabID == item.id ? "Show Side by Side" : "Show Side by Side with Current Tab") {
+                model.showSideBySide(item.id)
+            }
+        }
+        Divider()
         Button("Detach") { model.detach(item.id) }
         Button("Remove from Group") { model.remove(item.id) }
         Divider()
@@ -279,6 +289,8 @@ private struct TabCell: View {
     let item: TabItem
     let icon: NSImage
     let isActive: Bool
+    /// The other window of a side-by-side pair: on screen, but without the focus (ADR-0016).
+    let isOtherPane: Bool
     let isKeyboardFocused: Bool
     let isDragged: Bool
     let isDetaching: Bool
@@ -315,8 +327,8 @@ private struct TabCell: View {
         .frame(maxHeight: .infinity)
         .background(background)
         .overlay(alignment: .bottom) {
-            if isActive {
-                Capsule().fill(accent).frame(height: 2).padding(.horizontal, 6)
+            if isActive || isOtherPane {
+                Capsule().fill(accent.opacity(isActive ? 1 : 0.4)).frame(height: 2).padding(.horizontal, 6)
             }
         }
         .overlay {
@@ -342,6 +354,7 @@ private struct TabCell: View {
 
     private var backgroundColor: Color {
         if isActive || isDragged { return Color(nsColor: .controlBackgroundColor) }
+        if isOtherPane { return Color(nsColor: .controlBackgroundColor).opacity(0.6) }
         if isHovered { return Color.primary.opacity(0.07) }
         return .clear
     }

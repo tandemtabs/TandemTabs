@@ -18,7 +18,7 @@ extension GroupCoordinator {
             let active = group.activeTabID.flatMap(boundWindow(of:))
             for tab in group.tabs {
                 guard let id = boundWindow(of: tab.id), let window = windows[id] else { continue }
-                if id == active {
+                if id == active || isSplitPane(id) {
                     autoMinimized.remove(id)
                     continue
                 }
@@ -45,7 +45,7 @@ extension GroupCoordinator {
         backgroundTimers[id] = nil
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID),
               backgroundMinimizeDelay != nil, group.activeTabID != tabID, group.minimizesInactiveTabs != true,
-              let window = windows[id], !window.isMinimized, !window.isFullscreen
+              let window = windows[id], !window.isMinimized, !window.isFullscreen, !isSplitPane(id)
         else { return }
         autoMinimized.insert(id)
         await minimizeForFallback(id)
