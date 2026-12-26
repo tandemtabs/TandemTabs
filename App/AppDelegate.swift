@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var playground = UIPlaygroundController()
     #endif
 
+    private var terminationSource: DispatchSourceSignal?
+    private var isTerminating = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = StatusIcon.make()
@@ -21,6 +24,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
         app.onMenuBarIconChanged = { [weak self] in self?.statusItem?.button?.image = StatusIcon.make() }
+        // `kill` / logout scripts send SIGTERM: quit the normal way so groups are saved and
+        // windows get their original frames back.
+        // The handler runs off the main queue and hands over through the run loop: calling
+        // `terminate` from inside a main-queue callout deadlocked, because the shutdown task
+        // (also on the main queue) could never run while `terminate` waited for it.
+        signal(SIGTERM, SIG_IGN)
+        let terminate = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global(qos: .userInitiated))
+        terminate.setEventHandler { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+        terminate.resume()
+        terminationSource = terminate
 
         app.onNoticesChanged = { [weak self] in self?.updateStatusTooltip() }
         app.start()
@@ -48,9 +61,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Flushes the debounced state save before quitting (§5.3).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isTerminating else { return .terminateLater }
+        isTerminating = true
         Task { @MainActor in
-            await app.shutdown()
-            sender.reply(toApplicationShouldTerminate: true)
+            // A hung app must not keep TandemTabs from quitting: give the shutdown 3 s.
+            var replied = false
+            let reply = { @MainActor in
+                guard !replied else { return }
+                replied = true
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(3))
+                reply()
+            }
+            await self.app.shutdown()
+            reply()
         }
         return .terminateLater
     }

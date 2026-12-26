@@ -253,3 +253,5 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - TandemCore: `WindowManaging.setFullscreen`. Implemented in AXWindowEngine/AppSession, FakeWindowEngine (`simulateEnterFullscreen`, `setIgnoredFullscreenExits`) and the stub engine.
 - Tests: unit 326/326 ×3. New: LiveDragAndFullscreenTests (3); focusLeavingTheGroupHidesTheBarAfterTheDelay checks lowerLevel.
 - Not run: a real-app check of the green button. It needs a real full screen transition, which moves the owner's screen between Spaces, so the owner tests it.
+- fix: SIGTERM (`kill`, logout scripts) now quits the normal way (groups saved), handed over through the run loop. Calling `terminate` from a main-queue signal source deadlocked: `.terminateLater` waited for a shutdown task that could not run on the busy main queue. The shutdown is capped at 3 s, so a hung app cannot block quitting. Verified on the real app: SIGTERM quits cleanly, and so does the AppleEvent quit. (The earlier "quit ignored" was my mistake: the Debug build's bundle id is `io.github.tandemtabs.TandemTabs.dev`.)
+- Live app after relaunch: 18 MB footprint, 0.0 % idle CPU.
