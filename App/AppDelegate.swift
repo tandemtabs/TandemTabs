@@ -217,6 +217,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.setBackgroundMinimizeMinutes(sender.tag > 0 ? sender.tag : nil)
     }
 
+    /// Opening the app again (Finder, Spotlight, `open`) while it runs shows Settings, as menu-bar apps do.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        app.showSettings()
+        return false
+    }
+
     @objc private func showSettings() {
         app.showSettings()
     }

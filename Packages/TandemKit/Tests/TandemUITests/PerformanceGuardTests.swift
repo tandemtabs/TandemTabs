@@ -69,4 +69,23 @@ private final class Flag: @unchecked Sendable {
         #expect(controller.window === first)
         controller.window?.close()
     }
+
+    @Test func settingsFitOnTheScreenInToolbarPanes() async throws {
+        _ = NSApplication.shared
+        let controller = SettingsWindowController {
+            SettingsView(appearance: TabBarAppearance(defaults: UserDefaults(suiteName: "SettingsWindowReuseTests")!),
+                         autoMinimizeMinutes: .constant(5), autoMinimizeChoices: [5])
+        }
+        for pane in SettingsView.Pane.allCases {
+            controller.show(pane)
+            let window = try #require(controller.window)
+            let tabs = try #require(window.contentViewController as? NSTabViewController)
+            #expect(tabs.tabViewItems.count == 3)
+            #expect(tabs.tabStyle == .toolbar)
+            if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+                #expect(visible.contains(window.frame), "\(pane): \(window.frame) not inside \(visible)")
+            }
+        }
+        controller.window?.close()
+    }
 }

@@ -292,3 +292,14 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Not built. Next is a one-day spike that needs the owner present (Screen Recording prompt), then ADR-0017.
 - Cleanup: quit 18 leftover FixtureApp instances from the interrupted integration runs. Automation is set back to off for the next launch (`TTAutomationEnabled` NO); the running app keeps its socket until it restarts.
 - Integration tests are still not re-run: the screen is locked.
+
+## 2026-12-26: fix: Settings fits the screen (owner screenshot)
+- With the Groups and Automation sections added, the single Settings form grew taller than a 1440×900 screen: the title bar sat above the top and the bottom was under the Dock, so the window could not be moved or closed.
+- Settings is now a standard toolbar window with General (look, menu bar icon), Groups (full screen, background tabs, shortcuts) and Automation panes. It resizes to each pane and is clamped to the visible screen.
+- Also fixed:
+  - Footers were right-aligned; they are now left-aligned.
+  - "System" accent looked identical to Blue; it is now a multicolor swatch, as in System Settings.
+  - The custom color well is dimmed unless it is the chosen accent.
+  - Toggles now redraw reliably: they use local state that writes through to the app.
+- Opening TandemTabs again while it runs (Finder, Spotlight, `open`) shows Settings.
+- Tests: unit 347/347 ×2. New: settingsFitOnTheScreenInToolbarPanes. Checked on the real app with a screenshot.
