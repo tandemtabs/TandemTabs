@@ -2,10 +2,11 @@ import Foundation
 import GroupManager
 import TandemCore
 
-/// Background tabs off screen without the minimize animation (ADR-0012 amendment 2): when every
+/// Background tabs off screen without the minimize animation (ADR-0012 amendments 2–3): when every
 /// window of an app is a background tab, the app is hidden (like ⌘H): instant, nothing in the
-/// Dock, and not in Mission Control. Otherwise the window is minimized. Hiding one window of an
-/// app that also has a window in use is not possible with public APIs.
+/// Dock, and not in Mission Control. Otherwise the window stays behind the selected tab
+/// (occlusion), unless minimizing was asked for explicitly: the group's own "Minimize Background
+/// Tabs" or the fit fallback. Hiding one window of an app in use is not possible publicly.
 extension GroupCoordinator {
     /// Minimized, or its app is hidden.
     func isOffScreen(_ window: WindowIdentifier) -> Bool {
@@ -16,7 +17,8 @@ extension GroupCoordinator {
         hiddenApps.contains(pid) || environment.isAppHidden(pid)
     }
 
-    /// Puts a background tab's window out of sight: hides its app when possible, else minimizes it.
+    /// Puts a background tab's window out of sight: hides its app when possible, else minimizes it
+    /// when minimizing was asked for, else leaves it behind the selected tab.
     func putInBackground(_ window: WindowIdentifier) async {
         if canHideApp(of: window) {
             do throws(WindowEngineError) {
@@ -28,7 +30,16 @@ extension GroupCoordinator {
                 trace("background.hideAppFailed", ["pid": "\(window.pid)", "error": "\(error)"])
             }
         }
+        guard minimizeAllowed(window) else { return } // owner: no minimize for the app-wide setting
         await minimizeForFallback(window)
+    }
+
+    /// Minimizing only where it was asked for: the fit fallback (ADR-0004) or the group's own
+    /// "Minimize Background Tabs" (ADR-0012). The app-wide Mission Control setting never minimizes.
+    func minimizeAllowed(_ window: WindowIdentifier) -> Bool {
+        if minimizeFallback.contains(window) { return true }
+        guard let tabID = tabID(boundTo: window), let group = workspace.group(containing: tabID) else { return false }
+        return group.minimizesInactiveTabs == true
     }
 
     /// Shows a window again: unhides its app and de-minimizes it. False (with a notice) on failure.

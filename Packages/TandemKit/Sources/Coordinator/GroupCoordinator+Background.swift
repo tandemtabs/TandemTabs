@@ -48,7 +48,7 @@ extension GroupCoordinator {
               let window = windows[id], !window.isMinimized, !window.isFullscreen, !isSplitPane(id), !pipWindows.contains(id)
         else { return }
         autoMinimized.insert(id)
-        await putInBackground(id)
+        await minimizeForFallback(id) // the timer is an explicit "minimize after N minutes"
         refreshBars()
     }
 }

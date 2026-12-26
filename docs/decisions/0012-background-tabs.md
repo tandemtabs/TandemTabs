@@ -62,3 +62,10 @@ whole app (⌘H). That is instant, adds nothing to the Dock, and keeps the app o
   Apps hidden by an earlier run are detected with `NSRunningApplication.isHidden`.
 - Engine: the `.hideApp` strategy no longer refuses apps with several windows. The caller
   guarantees that nothing in use gets hidden. Only the `TandemCore` doc comment changed.
+
+## Amendment 3 (2026-12-26): the app-wide setting never minimizes
+Owner: "stop this minimize". With "one window per group" on, a background window whose app can't
+be hidden (the app has a window in use) now stays behind the selected tab (occlusion, ADR-0004)
+instead of being minimized. It is hidden later, once all of that app's windows are background
+tabs. Minimizing remains only where it is asked for explicitly: a group's own "Minimize Background
+Tabs", the "minimize after N minutes" timer, and the ADR-0004 fit fallback.

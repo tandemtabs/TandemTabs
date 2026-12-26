@@ -350,3 +350,7 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - An app whose windows are all background tabs is hidden (⌘H): no minimize animation, nothing added to the Dock. A window whose app is also in use (a second VS Code window) is still minimized. Selecting a tab unhides its app first, and the other background tabs are put away again. ADR-0012 amendment 2.
 - Verified on the real app: after switching to the Claude tab and back to VS Code, Claude, Chrome and OrbStack were hidden and not minimized, and the second VS Code window was minimized.
 - Tests: unit 365/365 ×3. New: turningTheSettingOffShowsHiddenAppsAgain, anAppIsNeverHiddenWhileItHasAWindowInUse. FakeWindowEngine models `.hideApp` (`hiddenPIDs`; focusing unhides).
+
+## 2026-12-26: fix: "one window per group" never minimizes (owner)
+- A background window whose app is in use elsewhere (a second VS Code window) stays behind the current tab instead of being minimized. Its app is hidden once all of the app's windows are background tabs. A group's own "Minimize Background Tabs", the minutes timer and the fit fallback still minimize. ADR-0012 amendment 3.
+- Tests: unit 365/365 ×3 (MissionControlTests updated: the default leaves windows that can't be hidden alone, and the explicit per-group choice still minimizes).

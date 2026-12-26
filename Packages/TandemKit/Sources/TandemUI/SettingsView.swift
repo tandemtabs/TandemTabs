@@ -146,7 +146,7 @@ public struct SettingsView: View {
         Section {
             Toggle("Show one window per group in Mission Control", isOn: $oneWindow)
         } footer: {
-            footer("Tabs you leave are put away at once, so Mission Control shows only each group's current tab. An app whose windows are all background tabs is hidden, which is instant. A window whose app is also in use elsewhere is minimized. Per group, right-click the tab bar to change it.")
+            footer("Tabs you leave are put away at once, so Mission Control shows mostly each group's current tab. An app whose windows are all background tabs is hidden, which is instant. Nothing is minimized: a window whose app is also in use stays behind the current tab. Per group, right-click the tab bar to minimize background tabs instead.")
         }
 
         Section {
