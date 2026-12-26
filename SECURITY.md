@@ -25,9 +25,12 @@ anonymous.
 
 ## Scope
 
-TandemTabs uses the macOS Accessibility permission to move and raise other apps' windows. It does
-not read window contents or record the screen. Issues of particular interest:
+TandemTabs uses the macOS Accessibility permission to move and raise other apps' windows. Picture in
+picture (optional) uses Screen Recording to show one window live in a small panel; frames go straight
+to the screen and nothing is recorded or saved. Automation (optional, off by default) listens on a
+local Unix socket that only your user account can open. Issues of particular interest:
 
-- anything that lets another process abuse TandemTabs' Accessibility trust
+- anything that lets another process abuse TandemTabs' Accessibility or Screen Recording trust
+- any way to reach the automation socket from another user account or over the network
 - unexpected network access or data collection
 - tampered or incorrectly signed release artifacts (compare against the `.sha256` file on the release)

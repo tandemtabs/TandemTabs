@@ -17,6 +17,7 @@ Open source (MIT), free. Read `docs/PROJECT_PLAN.md` first; progress lives in `d
 - Persisted models (`Workspace`/`WindowGroup`/`Tab`/`WindowReference`) never contain PIDs or live handles.
 - Small commits with conventional-commit messages (`feat:`, `fix:`, `docs:`, `ci:`, `test:`, `chore:`).
 - Every completed task: tests + a short report (done / skipped / failed / open questions) appended to `docs/STATUS.md`.
-- GitHub Actions minutes are scarce: CI is manual-only (`workflow_dispatch`) and releases run only on `v*` tags.
-  Verify locally before merging. Never add push/PR triggers or schedules without asking the owner.
-- Repos are private in the `tandemtabs` org. Never make them public.
+- CI runs on pushes to `main` and on pull requests (free for public repos); releases run only on `v*` tags.
+  Still verify locally before pushing. Never add schedules or `pull_request_target` without asking the owner.
+- Repos in the `tandemtabs` org are public (since 2026-12-26). Never commit secrets, personal paths or
+  screenshots of the owner's own windows. Never change visibility, rulesets or security settings without asking.

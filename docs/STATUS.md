@@ -66,7 +66,7 @@ Follow-ups: COMPATIBILITY bundle IDs to be verified in M5; IntegrationTests in M
   E8 (observer follow p95 5–14 ms, echo suppression 120/120), E9 (native tabs), E11 (0.25 s timeout → -25204 in about 260 ms).
 - Decisions: ADR-0005 (tab bar re-order strategy), ADR-0009 (window classification, hidden native tabs).
 - **Owner actions before the M1 gate review:**
-  1. Grant Accessibility to `/Users/omarahmed/Omar/TandemTabs/Spikes/SpikeAgent/.build/SpikeAgent.app`, then
+  1. Grant Accessibility to `Spikes/SpikeAgent/.build/SpikeAgent.app`, then
      `Spikes/SpikeAgent/scripts/run.sh trust` (expect axTrusted true). Don't rebuild between granting and running.
   2. Visual flicker check: `Spikes/WindowSpike/scripts/visual-check.sh 20 700 ax`.
   3. Optional: E12 manual steps (fullscreen, Spaces, Stage Manager, multi-display) in docs/research/macos-window-apis.md.
