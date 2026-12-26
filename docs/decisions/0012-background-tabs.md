@@ -30,3 +30,21 @@ Control.
   in the menu bar under "Auto-Minimize Background Tabs" (Off / 1 / 5 / 15 / 30 minutes; default 5;
   stored in UserDefaults `TTBackgroundMinimizeMinutes`, 0 = off). Turning it off cancels all
   timers at once.
+
+## Amendment (2026-12-26): one window per group in Mission Control
+Owner, after seeing a group of 7 windows scattered across Mission Control: "seven windows disappear".
+Public APIs can't group or hide windows in Mission Control alone, and apps can't tell when it
+opens. Only minimized windows leave it.
+- A new app-wide setting, on by default: Settings → Groups → "Show one window per group in
+  Mission Control". Background tabs are minimized as soon as they are left, and existing groups
+  get it when it is turned on or at launch. Mission Control and App Exposé then show only each
+  group's current tab.
+- A group's own choice wins. `WindowGroup.minimizesInactiveTabs` is now tri-state in practice:
+  nil follows the app setting, and true/false is stored only when it differs from it. The bar's
+  toggle shows the effective value.
+- Split panes and picture-in-picture windows are never minimized (ADR-0016/0017).
+- Cost: switching to a background tab plays the restore animation.
+- Not possible with public APIs: hiding the active window only during Mission Control, or showing
+  the tab bar as a Mission Control card. A floating panel is either hidden there (`.transient`)
+  or painted over the overview (`.stationary`), which the owner's screen check showed looks
+  broken.

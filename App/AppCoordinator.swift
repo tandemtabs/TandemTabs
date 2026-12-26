@@ -33,6 +33,7 @@ final class AppCoordinator {
         coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
         coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
         coordinator.fullscreenFillsGroup = Self.fullscreenFillsGroup
+        coordinator.minimizesBackgroundTabsByDefault = Self.oneWindowInMissionControl
         if Self.diagnosticsEnabled { coordinator.diagnostics = DiagnosticsRecorder() }
         coordinator.pictureInPicture = MirrorController()
         coordinator.barHeight = TabBarAppearance.shared.barHeight
@@ -56,6 +57,10 @@ final class AppCoordinator {
             classicMenuBarIcon: Binding(
                 get: { StatusIcon.style == .classic },
                 set: { StatusIcon.style = $0 ? .classic : .tabs; self?.onMenuBarIconChanged() }
+            ),
+            oneWindowInMissionControl: Binding(
+                get: { Self.oneWindowInMissionControl },
+                set: { Self.oneWindowInMissionControl = $0; self?.coordinator.minimizesBackgroundTabsByDefault = $0 }
             ),
             fullscreenFillsGroup: Binding(
                 get: { Self.fullscreenFillsGroup },
@@ -178,6 +183,14 @@ final class AppCoordinator {
     }
 
     /// ADR-0014; default on.
+    /// Background tabs minimized as soon as they are left, so Mission Control shows one window per
+    /// group. On by default (owner, 2026-12-26).
+    static let oneWindowInMissionControlKey = "TTOneWindowInMissionControl"
+    static var oneWindowInMissionControl: Bool {
+        get { UserDefaults.standard.object(forKey: oneWindowInMissionControlKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: oneWindowInMissionControlKey) }
+    }
+
     static let fullscreenFillsGroupKey = "TTFullscreenFillsGroup"
     static var fullscreenFillsGroup: Bool {
         get { UserDefaults.standard.object(forKey: fullscreenFillsGroupKey) as? Bool ?? true }

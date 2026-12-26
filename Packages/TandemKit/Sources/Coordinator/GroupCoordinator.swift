@@ -165,6 +165,15 @@ public final class GroupCoordinator {
     var previousActiveTabs: [WindowGroup.ID: GroupTab.ID] = [:]
     /// ADR-0017: windows shown in a picture-in-picture panel.
     var pipWindows: Set<WindowIdentifier> = []
+    /// "One window per group in Mission Control": background tabs are minimized as soon as they
+    /// are left (ADR-0012 per group, now also app-wide; a group's own choice wins). Only
+    /// minimized windows leave Mission Control (owner, 2026-12-26).
+    public var minimizesBackgroundTabsByDefault = false {
+        didSet {
+            guard minimizesBackgroundTabsByDefault != oldValue, eventsTask != nil else { return }
+            Task { await self.applyBackgroundTabDefault() }
+        }
+    }
     /// Shows picture-in-picture panels (the app sets a ScreenCaptureKit host; nil = unavailable).
     public var pictureInPicture: (any PictureInPictureHosting)? {
         didSet { wirePictureInPicture() }
@@ -230,6 +239,7 @@ public final class GroupCoordinator {
         refreshBars()
         startEventLoop()
         scheduleLaunchSweep()
+        if minimizesBackgroundTabsByDefault { await applyBackgroundTabDefault() }
     }
 
     /// Stops consuming events, cancels timers and closes every bar. Call `flush()` first on quit.
@@ -404,7 +414,7 @@ public final class GroupCoordinator {
             }
             // ADR-0012: in a group that minimizes background tabs, that is their normal state.
             if status == .minimized, tab.id != group.activeTabID, let id = boundWindow(of: tab.id),
-               !minimizeFallback.contains(id), group.minimizesInactiveTabs == true || autoMinimized.contains(id) {
+               !minimizeFallback.contains(id), minimizesBackgroundTabs(group) || autoMinimized.contains(id) {
                 status = .bound
             }
             if status == .bound, let id = boundWindow(of: tab.id), pipWindows.contains(id) { status = .pictureInPicture }

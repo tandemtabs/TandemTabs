@@ -266,14 +266,32 @@ extension GroupCoordinator {
         if isSplitPane(id) || pipWindows.contains(id) { return false } // on screen (ADR-0016/0017)
         if minimizeFallback.contains(id) { return true }
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) else { return false }
-        return group.minimizesInactiveTabs == true
+        return minimizesBackgroundTabs(group)
+    }
+
+    /// The group's own choice, else the app-wide "one window per group in Mission Control" setting.
+    func minimizesBackgroundTabs(_ group: WindowGroup) -> Bool {
+        group.minimizesInactiveTabs ?? minimizesBackgroundTabsByDefault
+    }
+
+    /// Applies the app-wide setting to every group that has no choice of its own.
+    func applyBackgroundTabDefault() async {
+        for group in workspace.groups where group.minimizesInactiveTabs == nil {
+            await applyBackgroundMinimizing(group.id)
+        }
     }
 
     /// Turns "minimize background tabs" on or off for a group and applies it right away.
     public func setMinimizesInactiveTabs(_ groupID: WindowGroup.ID, _ enabled: Bool) async {
         guard let index = workspace.groups.firstIndex(where: { $0.id == groupID }) else { return }
-        workspace.groups[index].minimizesInactiveTabs = enabled ? true : nil
-        let group = workspace.groups[index]
+        // Stored only when it differs from the app-wide setting.
+        workspace.groups[index].minimizesInactiveTabs = enabled == minimizesBackgroundTabsByDefault ? nil : enabled
+        await applyBackgroundMinimizing(groupID)
+    }
+
+    private func applyBackgroundMinimizing(_ groupID: WindowGroup.ID) async {
+        guard let group = workspace.group(withID: groupID) else { return }
+        let enabled = minimizesBackgroundTabs(group)
         let active = group.activeTabID.flatMap(boundWindow(of:))
         var restored = false
         for tab in group.tabs {

@@ -316,7 +316,9 @@ extension GroupCoordinator {
         updateBackgroundTimers()
         for group in workspace.groups {
             let bar = bars[group.id] ?? makeBar(for: group)
-            bar.update(group: group, statuses: statuses(for: group))
+            var shown = group
+            shown.minimizesInactiveTabs = minimizesBackgroundTabs(group) // the bar's toggle shows the effective value
+            bar.update(group: shown, statuses: statuses(for: group))
             bar.setFilled(isFilled(group.id))
             if shouldShowBar(for: group), let content = group.contentFrame {
                 barHideTasks.removeValue(forKey: group.id)?.cancel()

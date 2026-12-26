@@ -23,6 +23,8 @@ public struct SettingsView: View {
     let autoMinimizeChoices: [Int]
     /// True = the original "stack" menu bar icon; false = the tabs glyph. Owned by the app.
     @Binding var classicMenuBarIcon: Bool
+    /// Background tabs minimized as soon as they are left (one window per group in Mission Control).
+    @Binding var oneWindowInMissionControl: Bool
     /// ADR-0014: the green button on a grouped window fills the screen with the group. Owned by the app.
     @Binding var fullscreenFillsGroup: Bool
     /// ADR-0015: the control socket for tandemctl and AI agents (MCP). Owned by the app.
@@ -36,6 +38,7 @@ public struct SettingsView: View {
     @State private var minutes: Int?
     @State private var classicIcon: Bool
     @State private var fillsGroup: Bool
+    @State private var oneWindow: Bool
     @State private var automation: Bool
     @State private var copied = false
     @State private var preview = SettingsView.makePreviewModel()
@@ -43,6 +46,7 @@ public struct SettingsView: View {
     public init(
         appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int],
         classicMenuBarIcon: Binding<Bool> = .constant(false),
+        oneWindowInMissionControl: Binding<Bool> = .constant(true),
         fullscreenFillsGroup: Binding<Bool> = .constant(true),
         automationEnabled: Binding<Bool> = .constant(false),
         mcpCommand: String? = nil
@@ -52,6 +56,8 @@ public struct SettingsView: View {
         self.autoMinimizeChoices = autoMinimizeChoices
         _classicMenuBarIcon = classicMenuBarIcon
         _fullscreenFillsGroup = fullscreenFillsGroup
+        _oneWindowInMissionControl = oneWindowInMissionControl
+        _oneWindow = State(initialValue: oneWindowInMissionControl.wrappedValue)
         _automationEnabled = automationEnabled
         self.mcpCommand = mcpCommand
         _minutes = State(initialValue: autoMinimizeMinutes.wrappedValue)
@@ -82,6 +88,7 @@ public struct SettingsView: View {
         .onChange(of: minutes) { _, value in autoMinimizeMinutes = value }
         .onChange(of: classicIcon) { _, value in classicMenuBarIcon = value }
         .onChange(of: fillsGroup) { _, value in fullscreenFillsGroup = value }
+        .onChange(of: oneWindow) { _, value in oneWindowInMissionControl = value }
         .onChange(of: automation) { _, value in automationEnabled = value }
     }
 
@@ -137,6 +144,12 @@ public struct SettingsView: View {
     @ViewBuilder
     private var groups: some View {
         Section {
+            Toggle("Show one window per group in Mission Control", isOn: $oneWindow)
+        } footer: {
+            footer("Tabs you leave are minimized right away, so Mission Control and App Exposé show only each group's current tab. Switching back plays the restore animation. Per group, right-click the tab bar to change it.")
+        }
+
+        Section {
             Toggle("Full screen button fills the screen with the group", isOn: $fillsGroup)
         } footer: {
             footer("Native full screen moves a window to a desktop of its own, away from its group and tab bar. With this on, the group fills the screen instead and stays together.")
@@ -149,6 +162,7 @@ public struct SettingsView: View {
                     Text(minutes == 1 ? "After 1 minute" : "After \(minutes) minutes").tag(Int?.some(minutes))
                 }
             }
+            .disabled(oneWindow) // already minimized right away
         } footer: {
             footer("A tab that stays unselected this long is minimized. Per group, right-click the tab bar to minimize background tabs right away.")
         }

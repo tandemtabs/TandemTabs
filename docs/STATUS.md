@@ -337,3 +337,11 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - No events fired. Choosing a background tab's window works (it becomes the active tab).
   - Public APIs can't group windows in Mission Control. Only minimized windows leave it.
 - Tests: unit 360/360 ×3. Integration tests not run.
+
+## 2026-12-26: feat: one window per group in Mission Control; fix PiP close button
+- The owner chose "one window per group". The new setting (on by default) minimizes background tabs as soon as they are left, so Mission Control shows each group's current tab only. Per-group opt-out stays in the bar menu. ADR-0012 amendment.
+- Verified on the real app after relaunch: of the owner's 7-tab group, only the focused VS Code window is on screen; 6 are minimized.
+- Owner also wanted the group's bar to show as a card with the group name in Mission Control. Not possible with public APIs (see the amendment). Tested on the owner's screen: `.stationary` paints the strip over the overview.
+- fix: the PiP close button did nothing. The panel never becomes key, and NSButton ignores a click that would only activate its window. The button now accepts the first click.
+- fix: Settings → Groups → the auto-minimize delay is disabled while one window per group is on (it is redundant then).
+- Tests: unit 363/363 ×3. New: MissionControlTests (3).

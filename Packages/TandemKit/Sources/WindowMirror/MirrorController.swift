@@ -307,7 +307,7 @@ final class MirrorView: NSView {
     static let minimumWidth: CGFloat = 160
     /// How close to an edge (pt) a press resizes instead of moving.
     static let edgeReach: CGFloat = 10
-    private let closeButton = NSButton()
+    private let closeButton = FirstClickButton()
     private var dragStart: NSPoint?
     private var originAtDragStart: NSPoint = .zero
     private var frameAtDragStart: NSRect = .zero
@@ -462,4 +462,10 @@ final class MirrorView: NSView {
         guard dragged else { onClick(); return }
         if resizeEdges.isEmpty { onDragEnded() } else { onResizeEnded() }
     }
+}
+
+/// The panel never becomes key, so its buttons must act on the first click (NSButton ignores a
+/// click that only activates its window by default; the PiP close button did nothing).
+final class FirstClickButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

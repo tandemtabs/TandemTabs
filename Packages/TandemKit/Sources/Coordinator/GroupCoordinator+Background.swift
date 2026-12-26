@@ -14,7 +14,7 @@ extension GroupCoordinator {
             return
         }
         var wanted: Set<WindowIdentifier> = []
-        for group in workspace.groups where group.minimizesInactiveTabs != true {
+        for group in workspace.groups where !minimizesBackgroundTabs(group) {
             let active = group.activeTabID.flatMap(boundWindow(of:))
             for tab in group.tabs {
                 guard let id = boundWindow(of: tab.id), let window = windows[id] else { continue }
@@ -44,7 +44,7 @@ extension GroupCoordinator {
     private func minimizeIfStillInBackground(_ id: WindowIdentifier) async {
         backgroundTimers[id] = nil
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID),
-              backgroundMinimizeDelay != nil, group.activeTabID != tabID, group.minimizesInactiveTabs != true,
+              backgroundMinimizeDelay != nil, group.activeTabID != tabID, !minimizesBackgroundTabs(group),
               let window = windows[id], !window.isMinimized, !window.isFullscreen, !isSplitPane(id), !pipWindows.contains(id)
         else { return }
         autoMinimized.insert(id)
