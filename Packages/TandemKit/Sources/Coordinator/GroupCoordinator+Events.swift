@@ -9,6 +9,7 @@ extension GroupCoordinator {
 
     /// Applies one engine event. Called only from the event loop (and tests).
     func handle(_ event: WindowEvent) async {
+        traceEvent(event)
         switch event {
         case let .appeared(descriptor):
             windows[descriptor.id] = descriptor

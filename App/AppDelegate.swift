@@ -116,6 +116,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        let record = menu.addItem(withTitle: "Record Diagnostics", action: #selector(toggleDiagnostics), keyEquivalent: "")
+        record.state = app.isRecordingDiagnostics ? .on : .off
+        record.toolTip = "Logs window events and timings (never window titles) to a local file, to track down glitches."
+        if app.isRecordingDiagnostics || FileManager.default.fileExists(atPath: DiagnosticsRecorder.defaultFileURL.path) {
+            menu.addItem(withTitle: "Show Diagnostics Log in Finder", action: #selector(revealDiagnostics), keyEquivalent: "")
+        }
         if app.isTrusted {
             menu.addItem(withTitle: "Accessibility: Granted", action: nil, keyEquivalent: "").isEnabled = false
         }
@@ -133,6 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.target = self
         }
     }
+
+    @objc private func toggleDiagnostics() { app.setRecordingDiagnostics(!app.isRecordingDiagnostics) }
+    @objc private func revealDiagnostics() { app.revealDiagnosticsLog() }
 
     /// "Add Window to Group": the "+" picker for the most recent group (the ⌃⌥A target), as a
     /// submenu. ⌃⌥A itself still adds the front window.

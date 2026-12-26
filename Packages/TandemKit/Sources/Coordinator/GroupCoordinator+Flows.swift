@@ -165,6 +165,8 @@ extension GroupCoordinator {
     /// ADR-0004) → focus → record the selection → re-order the bar. On any failure the previous
     /// active tab stays selected and a notice explains why.
     public func selectTab(_ tabID: GroupTab.ID) async {
+        let started = ContinuousClock.now
+        defer { trace("select.end", ["tab": tabID.short, "ms": diag(ContinuousClock.now - started), "focused": focusedWindow?.shortID ?? "none"]) }
         guard let group = workspace.group(containing: tabID) else { return }
         let groupID = group.id
         mostRecentGroupID = groupID

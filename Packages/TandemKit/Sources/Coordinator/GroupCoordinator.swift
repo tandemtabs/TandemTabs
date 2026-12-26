@@ -164,6 +164,10 @@ public final class GroupCoordinator {
     /// ADR-0014: the green button on a grouped window fills the screen with the group instead of
     /// native full screen. The app sets the user's choice.
     public var fullscreenFillsGroup = true
+    /// Opt-in diagnostics; nil = off (no cost).
+    public var diagnostics: DiagnosticsRecorder? {
+        didSet { if diagnostics != nil, oldValue == nil { trace("diagnostics.start", ["groups": "\(workspace.groups.count)", "windows": "\(windows.count)"]) } }
+    }
     /// Tabs whose window we asked the engine to close: removed as soon as it disappears.
     var closeRequested: Set<GroupTab.ID> = []
     /// Frames the coordinator set, to drop their echo if the engine reports them (§3.4).
@@ -311,6 +315,7 @@ public final class GroupCoordinator {
 
     public func post(_ severity: CoordinatorNotice.Severity, _ message: String, error: WindowEngineError? = nil) {
         let notice = CoordinatorNotice(severity: severity, message: message, engineError: error)
+        trace("notice", ["severity": "\(severity)", "error": error.map { "\($0)" } ?? "-"])
         notices.append(notice)
         if notices.count > Self.maxNotices { notices.removeFirst(notices.count - Self.maxNotices) }
         onNotice(notice)

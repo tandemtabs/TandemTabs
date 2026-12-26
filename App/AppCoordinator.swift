@@ -31,6 +31,7 @@ final class AppCoordinator {
         coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
         coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
         coordinator.fullscreenFillsGroup = Self.fullscreenFillsGroup
+        if Self.diagnosticsEnabled { coordinator.diagnostics = DiagnosticsRecorder() }
         coordinator.barHeight = TabBarAppearance.shared.barHeight
         TabBarAppearance.shared.onChange = { [weak self] heightChanged in
             guard heightChanged, let self else { return }
@@ -68,6 +69,39 @@ final class AppCoordinator {
     // MARK: Auto-minimize background tabs (ADR-0012)
 
     static let backgroundMinimizeKey = "TTBackgroundMinimizeMinutes"
+    // MARK: Diagnostics (opt-in, local only)
+
+    static let diagnosticsKey = "TTDiagnosticsEnabled"
+    static var diagnosticsEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: diagnosticsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: diagnosticsKey) }
+    }
+
+    var isRecordingDiagnostics: Bool { coordinator.diagnostics != nil }
+
+    func setRecordingDiagnostics(_ on: Bool) {
+        Self.diagnosticsEnabled = on
+        if on {
+            if coordinator.diagnostics == nil { coordinator.diagnostics = DiagnosticsRecorder() }
+        } else if let recorder = coordinator.diagnostics {
+            recorder.log("diagnostics.stop")
+            coordinator.diagnostics = nil
+            Task { await recorder.flush() }
+        }
+    }
+
+    func revealDiagnosticsLog() {
+        let url = DiagnosticsRecorder.defaultFileURL
+        Task { @MainActor in
+            await coordinator.diagnostics?.flush()
+            if FileManager.default.fileExists(atPath: url.path) {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } else {
+                NSWorkspace.shared.open(url.deletingLastPathComponent().deletingLastPathComponent())
+            }
+        }
+    }
+
     /// ADR-0014; default on.
     static let fullscreenFillsGroupKey = "TTFullscreenFillsGroup"
     static var fullscreenFillsGroup: Bool {
@@ -133,6 +167,7 @@ final class AppCoordinator {
     func shutdown() async {
         await coordinator.waitForFrameSync()
         await coordinator.flush()
+        await coordinator.diagnostics?.flush()
         coordinator.stop()
         hotkeys.unregisterAll()
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }

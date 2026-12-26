@@ -21,6 +21,7 @@ extension GroupCoordinator {
             liveFollowTasks[groupID] = Task { [weak self] in await self?.drainLiveFollow(groupID, active: active) }
         }
         guard liveDragWatchers[groupID] == nil else { return }
+        trace("drag.start", ["group": groupID.short, "win": active.shortID, "frame": diag(frame)])
         let sleep = environment.sleep
         let isMouseDown = environment.isMouseButtonDown
         liveDragWatchers[groupID] = Task { [weak self] in
@@ -46,6 +47,7 @@ extension GroupCoordinator {
     private func finishLiveDrag(_ groupID: WindowGroup.ID, active: WindowIdentifier) async {
         if let task = liveFollowTasks[groupID] { await task.value }
         liveDragWatchers[groupID] = nil
+        trace("drag.end", ["group": groupID.short, "frame": diag(windows[active]?.frame)])
         guard let frame = windows[active]?.frame ?? workspace.group(withID: groupID)?.contentFrame else { return }
         setGroupContentFrame(groupID, to: frame)
         await waitForFrameSync()
@@ -59,6 +61,7 @@ extension GroupCoordinator {
     /// are still animating in, so it is retried until the window is back.
     func convertFullscreenToFill(_ id: WindowIdentifier, groupID: WindowGroup.ID) {
         guard fullscreenConversions[id] == nil else { return }
+        trace("fullscreen.convert", ["win": id.shortID, "group": groupID.short])
         let sleep = environment.sleep
         fullscreenConversions[id] = Task { [weak self] in
             for attempt in 0..<6 {
@@ -66,6 +69,7 @@ extension GroupCoordinator {
                 do { try await sleep(attempt == 0 ? .milliseconds(800) : .milliseconds(400)) } catch { return }
                 guard let self, !Task.isCancelled else { return }
                 guard self.windows[id]?.isFullscreen == true else { break }
+                self.trace("fullscreen.exitRequest", ["win": id.shortID, "attempt": "\(attempt + 1)"])
                 do throws(WindowEngineError) {
                     try await self.engine.setFullscreen(false, for: id)
                 } catch {
@@ -83,6 +87,7 @@ extension GroupCoordinator {
             guard self.windows[id]?.isFullscreen == false, self.workspace.group(withID: groupID) != nil else { return }
             // The exit animation ends before the frame settles; give it a moment.
             do { try await sleep(.milliseconds(300)) } catch { return }
+            self.trace("fullscreen.fill", ["win": id.shortID, "group": groupID.short])
             await self.fillScreen(groupID)
             if let tabID = self.tabID(boundTo: id) { await self.selectTab(tabID) }
         }

@@ -255,3 +255,9 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Not run: a real-app check of the green button. It needs a real full screen transition, which moves the owner's screen between Spaces, so the owner tests it.
 - fix: SIGTERM (`kill`, logout scripts) now quits the normal way (groups saved), handed over through the run loop. Calling `terminate` from a main-queue signal source deadlocked: `.terminateLater` waited for a shutdown task that could not run on the busy main queue. The shutdown is capped at 3 s, so a hung app cannot block quitting. Verified on the real app: SIGTERM quits cleanly, and so does the AppleEvent quit. (The earlier "quit ignored" was my mistake: the Debug build's bundle id is `io.github.tandemtabs.TandemTabs.dev`.)
 - Live app after relaunch: 18 MB footprint, 0.0 % idle CPU.
+
+## 2026-12-26: feat: opt-in diagnostics recorder
+- Menu bar → "Record Diagnostics" (off by default; the setting persists) and "Show Diagnostics Log in Finder".
+- `DiagnosticsRecorder` (Coordinator). Writes JSONL to `~/Library/Logs/TandemTabs/diagnostics.jsonl` (mode 0600, rotated at 5 MB) and keeps a 2000-entry ring buffer for the control interface. It records every engine event, tab selection (ms), frame sync (ms), bar show/hide (with the reason), live drags, full screen conversion steps, screen changes and notices.
+- Privacy: no window titles, only bundle ids, pid:token window ids, frames and flags. Local only. Writes are buffered on an actor, flushed every 1 s and on quit. No cost when off.
+- Tests: unit 329/329 ×3 (DiagnosticsTests: flows recorded, no titles leak, JSONL with 0600, off by default).

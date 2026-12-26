@@ -59,6 +59,8 @@ extension GroupCoordinator {
         // The bar sits above the content, so the content may never start higher than the screen's
         // visible top + bar height (otherwise the bar ends up over the apps' own title bars).
         let target = FrameMath.negotiatedFrame(target: requested, accepted: [], screen: contentBounds(for: requested))
+        let syncStarted = ContinuousClock.now
+        defer { trace("sync.end", ["group": groupID.short, "requested": diag(requested), "content": diag(workspace.group(withID: groupID)?.contentFrame), "ms": diag(ContinuousClock.now - syncStarted)]) }
         guard let group = workspace.group(withID: groupID) else {
             return FrameSyncResult(contentFrame: target, failed: [])
         }
@@ -243,6 +245,7 @@ extension GroupCoordinator {
     /// fills the new area, a group now partly off its screen or under the Dock is pulled back in,
     /// and every bar is re-placed (the primary display may have changed).
     public func screenParametersChanged() async {
+        trace("screens.changed")
         for group in workspace.groups {
             guard let content = group.contentFrame, let bounds = contentBounds(for: content) else { continue }
             let wasFilling = fillRestoreFrames[group.id] != nil
@@ -293,8 +296,12 @@ extension GroupCoordinator {
             bar.setFilled(isFilled(group.id))
             if shouldShowBar(for: group), let content = group.contentFrame {
                 barHideTasks.removeValue(forKey: group.id)?.cancel()
+                if !bar.isShown { trace("bar.show", ["group": group.id.short, "content": diag(content)]) }
                 bar.show(aboveContentFrame: content)
             } else {
+                if bar.isShown, barHideTasks[group.id] == nil {
+                    trace("bar.hide", ["group": group.id.short, "focused": focusedWindow?.shortID ?? "none", "switching": switchingGroups.contains(group.id) ? "1" : "0"])
+                }
                 hideBar(bar, of: group.id)
             }
         }
