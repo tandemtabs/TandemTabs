@@ -30,6 +30,7 @@ final class AppCoordinator {
         let environment = CoordinatorEnvironment(screenFrame: { rect in Self.visibleScreenFrame(containing: rect) })
         coordinator = GroupCoordinator(engine: engine, store: JSONStateStore(), environment: environment)
         coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
+        coordinator.fullscreenFillsGroup = Self.fullscreenFillsGroup
         coordinator.barHeight = TabBarAppearance.shared.barHeight
         TabBarAppearance.shared.onChange = { [weak self] heightChanged in
             guard heightChanged, let self else { return }
@@ -51,6 +52,10 @@ final class AppCoordinator {
             classicMenuBarIcon: Binding(
                 get: { StatusIcon.style == .classic },
                 set: { StatusIcon.style = $0 ? .classic : .tabs; self?.onMenuBarIconChanged() }
+            ),
+            fullscreenFillsGroup: Binding(
+                get: { Self.fullscreenFillsGroup },
+                set: { Self.fullscreenFillsGroup = $0; self?.coordinator.fullscreenFillsGroup = $0 }
             )
         )
     }
@@ -63,6 +68,12 @@ final class AppCoordinator {
     // MARK: Auto-minimize background tabs (ADR-0012)
 
     static let backgroundMinimizeKey = "TTBackgroundMinimizeMinutes"
+    /// ADR-0014; default on.
+    static let fullscreenFillsGroupKey = "TTFullscreenFillsGroup"
+    static var fullscreenFillsGroup: Bool {
+        get { UserDefaults.standard.object(forKey: fullscreenFillsGroupKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: fullscreenFillsGroupKey) }
+    }
     static let backgroundMinimizeChoices = [1, 5, 15, 30]
 
     /// The user's choice in minutes; nil = off. Defaults to 5 minutes.

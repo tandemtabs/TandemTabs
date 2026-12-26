@@ -243,3 +243,13 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - First-open cost by content: empty NSWindow +3.8 MB; SwiftUI Text +5.9; SwiftUI grouped Form (2 pickers + toggle) +12.0; ColorPicker form +8.7; SettingsView +18.6. The cost is mostly SwiftUI form controls, and releasing the window does not return it.
 - Done: `SettingsWindowController` keeps the window again (no delegate); test `SettingsWindowReuseTests`. Unit 323/323 ×3.
 - Option not taken: an AppKit-native Settings (NSStackView, NSSegmentedControl, NSPopUpButton, NSColorWell) could likely cut the first-open cost. That is an estimate, not measured.
+
+## 2026-12-26: v0.1.x stability: live drags, full screen fills the group (owner: "clunky")
+- Owner decision: v0.1 stays as it is and the repos stay private. Stability comes first, then LLM window control and split view (saved to memory).
+- ADR-0014:
+  - **Live drag.** While the mouse is down, the group follows the dragged window without clamping and never sets the dragged window, so nothing pushes back mid-drag (most visible across displays). One clamped sync runs on release.
+  - **Full screen → Fill Screen.** On by default, with a switch in Settings → Groups. The green button on a grouped window takes the window out of full screen (retrying while it animates) and fills the screen with the group.
+  - **Bar hide delay.** The bar drops to the normal level at once, so it no longer floats over the next app for 250 ms (a regression from ADR-0013).
+- TandemCore: `WindowManaging.setFullscreen`. Implemented in AXWindowEngine/AppSession, FakeWindowEngine (`simulateEnterFullscreen`, `setIgnoredFullscreenExits`) and the stub engine.
+- Tests: unit 326/326 ×3. New: LiveDragAndFullscreenTests (3); focusLeavingTheGroupHidesTheBarAfterTheDelay checks lowerLevel.
+- Not run: a real-app check of the green button. It needs a real full screen transition, which moves the owner's screen between Spaces, so the owner tests it.

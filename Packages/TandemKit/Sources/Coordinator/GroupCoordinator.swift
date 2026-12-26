@@ -28,6 +28,8 @@ public struct CoordinatorEnvironment {
     /// so a closing or quitting active tab can hand over to the next tab without the bar
     /// blinking out and back. `.zero` hides at once.
     public var barHideDelay: Duration
+    /// Whether the primary mouse button is down (a window drag in progress, ADR-0014).
+    public var isMouseButtonDown: @MainActor () -> Bool
     /// Debounce for saving `state.json` (§5.3).
     public var saveDelay: Duration
     public var barHeight: CGFloat
@@ -52,6 +54,7 @@ public struct CoordinatorEnvironment {
         launchGracePeriod: Duration = .seconds(30),
         isAppRunning: @escaping @MainActor (String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty },
         barHideDelay: Duration = .milliseconds(250),
+        isMouseButtonDown: @escaping @MainActor () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 },
         saveDelay: Duration = .milliseconds(500),
         barHeight: CGFloat = TabBarGeometry.barHeight,
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
@@ -66,6 +69,7 @@ public struct CoordinatorEnvironment {
         self.launchGracePeriod = launchGracePeriod
         self.isAppRunning = isAppRunning
         self.barHideDelay = barHideDelay
+        self.isMouseButtonDown = isMouseButtonDown
         self.saveDelay = saveDelay
         self.barHeight = barHeight
         self.ownProcessID = ownProcessID
@@ -150,6 +154,16 @@ public final class GroupCoordinator {
     var focusLeft: (window: WindowIdentifier, at: ContinuousClock.Instant)?
     /// Bars waiting `barHideDelay` before hiding (ADR-0013).
     var barHideTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
+    /// ADR-0014 live drag: the latest frame for the other members, the task applying it, and the
+    /// task waiting for the mouse button to come up.
+    var liveFollowFrames: [WindowGroup.ID: CGRect] = [:]
+    var liveFollowTasks: [WindowGroup.ID: Task<Void, Never>] = [:]
+    var liveDragWatchers: [WindowGroup.ID: Task<Void, Never>] = [:]
+    /// ADR-0014: windows being taken out of native full screen.
+    var fullscreenConversions: [WindowIdentifier: Task<Void, Never>] = [:]
+    /// ADR-0014: the green button on a grouped window fills the screen with the group instead of
+    /// native full screen. The app sets the user's choice.
+    public var fullscreenFillsGroup = true
     /// Tabs whose window we asked the engine to close: removed as soon as it disappears.
     var closeRequested: Set<GroupTab.ID> = []
     /// Frames the coordinator set, to drop their echo if the engine reports them (§3.4).
@@ -216,6 +230,12 @@ public final class GroupCoordinator {
         launchSweepTask = nil
         for task in barHideTasks.values { task.cancel() }
         barHideTasks.removeAll()
+        for task in liveFollowTasks.values { task.cancel() }
+        liveFollowTasks.removeAll()
+        for task in liveDragWatchers.values { task.cancel() }
+        liveDragWatchers.removeAll()
+        for task in fullscreenConversions.values { task.cancel() }
+        fullscreenConversions.removeAll()
         for task in frameSyncTasks.values { task.cancel() }
         frameSyncTasks.removeAll()
         for task in backgroundTimers.values { task.cancel() }

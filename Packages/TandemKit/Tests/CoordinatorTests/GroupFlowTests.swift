@@ -348,6 +348,7 @@ private typealias W = FakeWindowEngine
         let groupID = try await h.startWithGroup(front: W.terminal)
         let bar = try #require(h.bar(for: groupID))
         try await h.userFocus(W.finder)
+        #expect(bar.lowerCount > 0) // dropped below the other app's windows at once
         try await eventually { !bar.isShown }
     }
 

@@ -37,4 +37,8 @@ struct UnavailableWindowEngine: WindowManaging {
     func close(_ id: WindowIdentifier) async throws(WindowEngineError) {
         throw .unsupported(id, operation: "close")
     }
+
+    func setFullscreen(_ fullscreen: Bool, for id: WindowIdentifier) async throws(WindowEngineError) {
+        throw .unsupported(id, operation: "setFullscreen")
+    }
 }

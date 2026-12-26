@@ -192,6 +192,10 @@ extension GroupCoordinator {
         else { return }
         if let content = group.contentFrame, FrameMath.approximatelyEqual(content, descriptor.frame) { return }
         fillRestoreFrames[group.id] = nil
+        if environment.isMouseButtonDown() || liveDragWatchers[group.id] != nil {
+            followLiveDrag(group.id, active: id, frame: descriptor.frame)
+            return
+        }
         setGroupContentFrame(group.id, to: descriptor.frame)
     }
 
@@ -310,6 +314,7 @@ extension GroupCoordinator {
             return
         }
         guard barHideTasks[groupID] == nil else { return }
+        bar.lowerLevel()
         let sleep = environment.sleep
         barHideTasks[groupID] = Task { [weak self] in
             do { try await sleep(delay) } catch { return }

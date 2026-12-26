@@ -431,4 +431,8 @@ public actor AXWindowEngine: WindowManaging {
     public func close(_ id: WindowIdentifier) async throws(WindowEngineError) {
         try await session(for: id).close(token: id.token)
     }
+
+    public func setFullscreen(_ fullscreen: Bool, for id: WindowIdentifier) async throws(WindowEngineError) {
+        try await session(for: id).setFullscreen(fullscreen, token: id.token)
+    }
 }

@@ -15,7 +15,7 @@ public actor FakeWindowEngine: WindowManaging {
 
     /// The protocol operations that can be recorded and scripted.
     public enum Operation: String, Sendable, Hashable, CaseIterable {
-        case discoverWindows, descriptor, setFrame, focus, setVisibility, close
+        case discoverWindows, descriptor, setFrame, focus, setVisibility, close, setFullscreen
     }
 
     /// One recorded protocol call, in call order.
@@ -26,6 +26,7 @@ public actor FakeWindowEngine: WindowManaging {
         case focus(WindowIdentifier)
         case setVisibility(WindowVisibility, WindowIdentifier, VisibilityStrategyKind)
         case close(WindowIdentifier)
+        case setFullscreen(Bool, WindowIdentifier)
 
         public var operation: Operation {
             switch self {
@@ -35,6 +36,7 @@ public actor FakeWindowEngine: WindowManaging {
             case .focus: .focus
             case .setVisibility: .setVisibility
             case .close: .close
+            case .setFullscreen: .setFullscreen
             }
         }
     }
@@ -164,6 +166,37 @@ public actor FakeWindowEngine: WindowManaging {
         }
         removeWindow(id)
     }
+
+    /// Applies at once and emits `.fullscreenChanged`, like a finished transition. With
+    /// `ignoresFullscreenExit` set, the first `count` exit requests are ignored (mid-transition).
+    public func setFullscreen(_ fullscreen: Bool, for id: WindowIdentifier) async throws(WindowEngineError) {
+        calls.append(.setFullscreen(fullscreen, id))
+        try await preflight(.setFullscreen, id)
+        _ = try requireWindow(id)
+        if !fullscreen, ignoredFullscreenExits > 0 {
+            ignoredFullscreenExits -= 1
+            return
+        }
+        let restored = fullscreenRestoreFrames.removeValue(forKey: id)
+        simulateChange(id, .fullscreenChanged) {
+            $0.isFullscreen = fullscreen
+            if !fullscreen, let restored { $0.frame = restored }
+        }
+    }
+
+    /// Exit requests to ignore (an app still animating into full screen).
+    public var ignoredFullscreenExits = 0
+    /// Frames windows return to when leaving full screen (set by `simulateEnterFullscreen`).
+    private var fullscreenRestoreFrames: [WindowIdentifier: CGRect] = [:]
+
+    /// The user presses the green button: the window goes full screen on `screen`.
+    public func simulateEnterFullscreen(_ id: WindowIdentifier, screen: CGRect) {
+        guard let current = windows.first(where: { $0.id == id }) else { return }
+        fullscreenRestoreFrames[id] = current.frame
+        simulateChange(id, .fullscreenChanged) { $0.isFullscreen = true; $0.frame = screen }
+    }
+
+    public func setIgnoredFullscreenExits(_ count: Int) { ignoredFullscreenExits = count }
 
     // MARK: Scripting
 

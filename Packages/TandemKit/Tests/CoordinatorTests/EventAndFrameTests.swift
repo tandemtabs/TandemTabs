@@ -166,6 +166,7 @@ private typealias W = FakeWindowEngine
         defer { h.cleanUp() }
         let groupID = try await h.startWithGroup(front: W.terminal)
         let chromeTab = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        h.coordinator.fullscreenFillsGroup = false // native full screen kept (ADR-0014 off)
         let fullscreen = CGRect(x: 0, y: 0, width: 1728, height: 1117)
         await h.engine.simulateChange(W.chromeDocs, .fullscreenChanged) { $0.isFullscreen = true; $0.frame = fullscreen }
         try await eventually { h.bar(for: groupID)?.lastStatuses[chromeTab] == .fullscreenUnsupported }

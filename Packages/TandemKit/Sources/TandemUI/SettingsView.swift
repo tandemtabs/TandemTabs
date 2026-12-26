@@ -10,16 +10,20 @@ public struct SettingsView: View {
     let autoMinimizeChoices: [Int]
     /// True = the original "stack" menu bar icon; false = the tabs glyph. Owned by the app.
     @Binding var classicMenuBarIcon: Bool
+    /// ADR-0014: the green button on a grouped window fills the screen with the group. Owned by the app.
+    @Binding var fullscreenFillsGroup: Bool
     @State private var preview = SettingsView.makePreviewModel()
 
     public init(
         appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int],
-        classicMenuBarIcon: Binding<Bool> = .constant(false)
+        classicMenuBarIcon: Binding<Bool> = .constant(false),
+        fullscreenFillsGroup: Binding<Bool> = .constant(true)
     ) {
         self.appearance = appearance
         _autoMinimizeMinutes = autoMinimizeMinutes
         self.autoMinimizeChoices = autoMinimizeChoices
         _classicMenuBarIcon = classicMenuBarIcon
+        _fullscreenFillsGroup = fullscreenFillsGroup
     }
 
     public var body: some View {
@@ -65,6 +69,16 @@ public struct SettingsView: View {
                 }
 
                 Toggle("Tint the bar with the accent color", isOn: $appearance.tinted)
+            }
+
+            Section {
+                Toggle("Full screen button fills the screen with the group", isOn: $fullscreenFillsGroup)
+            } header: {
+                Text("Groups")
+            } footer: {
+                Text("Native full screen moves a window to a desktop of its own, away from its group and tab bar. With this on, the group fills the screen instead and stays together.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Menu Bar") {

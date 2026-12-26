@@ -74,6 +74,13 @@ extension GroupCoordinator {
             refreshBars()
         case .minimized:
             refreshBars()
+        case .fullscreenChanged where descriptor.isFullscreen && previous?.isFullscreen != true && fullscreenFillsGroup:
+            if let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) {
+                convertFullscreenToFill(id, groupID: group.id)
+            }
+            refreshBars()
+        case .fullscreenChanged where fullscreenConversions[id] != nil:
+            refreshBars() // the conversion fills the group itself
         case .deminimized, .fullscreenChanged:
             // Back from the Dock or out of fullscreen: rejoin the group frame.
             if !descriptor.isMinimized, !descriptor.isFullscreen, previous?.isFullscreen == true || kind == .deminimized,

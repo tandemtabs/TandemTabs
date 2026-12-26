@@ -44,4 +44,8 @@ public protocol WindowManaging: Sendable {
 
     /// Presses the window's close button. The app may show a save prompt.
     func close(_ id: WindowIdentifier) async throws(WindowEngineError)
+
+    /// Enters or leaves native full screen (ADR-0014). Success means the request was delivered;
+    /// the change itself arrives as `.changed(_, .fullscreenChanged)`.
+    func setFullscreen(_ fullscreen: Bool, for id: WindowIdentifier) async throws(WindowEngineError)
 }

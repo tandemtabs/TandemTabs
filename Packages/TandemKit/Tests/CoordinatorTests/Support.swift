@@ -20,6 +20,7 @@ final class FakeTabBar: TabBarHosting {
     private(set) var shownFrames: [CGRect] = []
     private(set) var keyboardNavigationRequests = 0
     private(set) var hideCount = 0
+    private(set) var lowerCount = 0
 
     init(group: WindowGroup) {
         groupID = group.id
@@ -41,6 +42,7 @@ final class FakeTabBar: TabBarHosting {
         isShown = false
     }
     func beginKeyboardNavigation() { keyboardNavigationRequests += 1 }
+    func lowerLevel() { lowerCount += 1 }
     func close() { isShown = false; isClosed = true }
 }
 
@@ -101,6 +103,8 @@ final class Harness {
     let backgroundMinimizeDelay: Duration?
     /// Bundle identifiers of running apps for the ADR-0013 launch sweep; nil = every app runs.
     var runningApps: Set<String>?
+    /// The primary mouse button (ADR-0014 live drag).
+    var mouseDown = false
 
     static let frame = CGRect(x: 240, y: 180, width: 1100, height: 720)
     static let barHeight = TabBarGeometry.barHeight
@@ -141,6 +145,7 @@ final class Harness {
             launchGracePeriod: launchGrace,
             isAppRunning: { [weak self] bundleID in self?.runningApps?.contains(bundleID) ?? true },
             barHideDelay: barHideDelay,
+            isMouseButtonDown: { [weak self] in self?.mouseDown ?? false },
             saveDelay: .milliseconds(20),
             backgroundMinimizeDelay: backgroundMinimizeDelay
         )

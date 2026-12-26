@@ -24,12 +24,16 @@ public protocol TabBarHosting: AnyObject {
     func setFilled(_ filled: Bool)
     /// Gives the bar keyboard focus (M3 keyboard navigation). Escape hands focus back.
     func beginKeyboardNavigation()
+    /// Drops the bar to the normal window level while it waits to hide (ADR-0013), so the
+    /// windows of the app the user switched to cover it at once.
+    func lowerLevel()
 }
 
 public extension TabBarHosting {
     func setFloating(_ floating: Bool) {}
     func setFilled(_ filled: Bool) {}
     func beginKeyboardNavigation() {}
+    func lowerLevel() {}
 }
 
 /// Orders a group's bar directly above a foreign window (ADR-0005). Separate from
@@ -93,6 +97,10 @@ public final class AppKitTabBarHost: TabBarHosting {
 
     public func hide() {
         if panel.isVisible { controller.hide() }
+        if panel.level != .normal { panel.level = .normal }
+    }
+
+    public func lowerLevel() {
         if panel.level != .normal { panel.level = .normal }
     }
 

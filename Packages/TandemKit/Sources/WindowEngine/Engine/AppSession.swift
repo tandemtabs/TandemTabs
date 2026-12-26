@@ -653,6 +653,13 @@ actor AppSession {
         return false
     }
 
+    /// Sets `AXFullScreen` (ADR-0014). Apps ignore it mid-transition; the caller verifies.
+    func setFullscreen(_ fullscreen: Bool, token: UInt64) throws(WindowEngineError) {
+        let item = try require(token)
+        let id = item.descriptor.id
+        try ax(id) { () throws(AXFailure) in try item.element.setBool(fullscreen, for: AXAttributeName.fullScreen) }
+    }
+
     /// Presses the close button. Success means the press was delivered; the window may stay
     /// (save prompt, L-26). `disappeared` follows when the element is actually destroyed.
     func close(token: UInt64) throws(WindowEngineError) {
