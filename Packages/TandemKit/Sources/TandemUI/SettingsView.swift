@@ -12,18 +12,27 @@ public struct SettingsView: View {
     @Binding var classicMenuBarIcon: Bool
     /// ADR-0014: the green button on a grouped window fills the screen with the group. Owned by the app.
     @Binding var fullscreenFillsGroup: Bool
+    /// ADR-0015: the control socket for tandemctl and AI agents (MCP). Owned by the app.
+    @Binding var automationEnabled: Bool
+    /// The command that registers the MCP server with Claude Code (nil = helpers not bundled).
+    let mcpCommand: String?
+    @State private var copied = false
     @State private var preview = SettingsView.makePreviewModel()
 
     public init(
         appearance: TabBarAppearance, autoMinimizeMinutes: Binding<Int?>, autoMinimizeChoices: [Int],
         classicMenuBarIcon: Binding<Bool> = .constant(false),
-        fullscreenFillsGroup: Binding<Bool> = .constant(true)
+        fullscreenFillsGroup: Binding<Bool> = .constant(true),
+        automationEnabled: Binding<Bool> = .constant(false),
+        mcpCommand: String? = nil
     ) {
         self.appearance = appearance
         _autoMinimizeMinutes = autoMinimizeMinutes
         self.autoMinimizeChoices = autoMinimizeChoices
         _classicMenuBarIcon = classicMenuBarIcon
         _fullscreenFillsGroup = fullscreenFillsGroup
+        _automationEnabled = automationEnabled
+        self.mcpCommand = mcpCommand
     }
 
     public var body: some View {
@@ -77,6 +86,33 @@ public struct SettingsView: View {
                 Text("Groups")
             } footer: {
                 Text("Native full screen moves a window to a desktop of its own, away from its group and tab bar. With this on, the group fills the screen instead and stays together.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Allow automation (command line and AI agents)", isOn: $automationEnabled)
+                if automationEnabled, let mcpCommand {
+                    LabeledContent("Claude Code") {
+                        HStack(spacing: 6) {
+                            Text(mcpCommand)
+                                .font(.system(.caption, design: .monospaced))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .textSelection(.enabled)
+                            Button(copied ? "Copied" : "Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(mcpCommand, forType: .string)
+                                copied = true
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                }
+            } header: {
+                Text("Automation")
+            } footer: {
+                Text("Lets tools on this Mac, under your user only, list windows and arrange groups through TandemTabs: the bundled tandemctl command and an MCP server for Claude and other agents. They can't type, click or read window contents. Off by default.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

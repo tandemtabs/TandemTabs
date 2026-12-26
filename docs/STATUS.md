@@ -261,3 +261,15 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - `DiagnosticsRecorder` (Coordinator). Writes JSONL to `~/Library/Logs/TandemTabs/diagnostics.jsonl` (mode 0600, rotated at 5 MB) and keeps a 2000-entry ring buffer for the control interface. It records every engine event, tab selection (ms), frame sync (ms), bar show/hide (with the reason), live drags, full screen conversion steps, screen changes and notices.
 - Privacy: no window titles, only bundle ids, pid:token window ids, frames and flags. Local only. Writes are buffered on an actor, flushed every 1 s and on quit. No cost when off.
 - Tests: unit 329/329 ×3 (DiagnosticsTests: flows recorded, no titles leak, JSONL with 0600, off by default).
+
+## 2026-12-26: feat: local control interface, tandemctl, MCP server (owner request: LLMs can drive TandemTabs)
+- ADR-0015. Settings → Automation (off by default) opens a user-only Unix socket (dir 0700, socket 0600, getpeereid). Newline JSON.
+  - 16 methods: status, displays/windows/groups listing, create/add/rename/setFrame/moveToDisplay/fillScreen/ungroup, tabs select/remove, windows.focus, diagnostics tail/set, help.
+- `tandemctl` (CLI) and `tandemtabs-mcp` (MCP stdio server; tools `windows_list`, `groups_create`, …) are built into `TandemTabs.app/Contents/Helpers` by a build phase and signed. Settings shows a copyable `claude mcp add tandemtabs -- …`.
+- Verified on the real app: socket 0600; status / displays.list / windows.list / diagnostics via tandemctl. The MCP server answered initialize, tools/list (16 tools) and tools/call over stdio.
+- fix (engine): one window failing to read during a reconcile no longer aborts the pass. Found with diagnostics through tandemctl: 2 of 3 fixture windows were missing until the app was activated. Not reproduced a second time; the abort-on-first-error path was the likely cause.
+- fix: the socket server briefly changed the process-wide umask, which broke concurrent file creation (it failed tests in parallel). Replaced with chmod after bind.
+- Tests: unit 335/335 ×3 (ControlTests: handler against FakeWindowEngine, socket round trip, 0600 mode, malformed lines).
+- Open:
+  - Integration tests could not be completed: the screen locked mid-run (BudgetTests skipped "screen is locked"; engine discovery returns cached state while locked).
+  - The first run aborted with "freed pointer was not the last allocation" (Swift async allocator) during `focusSelectsTheRequestedWindow`. Re-run when unlocked, and compare against 1dca5b1 to see whether it predates tonight's changes.

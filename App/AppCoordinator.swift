@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import ControlServer
 import Coordinator
 import OSLog
 import SwiftUI
@@ -57,7 +58,12 @@ final class AppCoordinator {
             fullscreenFillsGroup: Binding(
                 get: { Self.fullscreenFillsGroup },
                 set: { Self.fullscreenFillsGroup = $0; self?.coordinator.fullscreenFillsGroup = $0 }
-            )
+            ),
+            automationEnabled: Binding(
+                get: { Self.automationEnabled },
+                set: { self?.setAutomationEnabled($0) }
+            ),
+            mcpCommand: Self.mcpCommand
         )
     }
 
@@ -69,6 +75,73 @@ final class AppCoordinator {
     // MARK: Auto-minimize background tabs (ADR-0012)
 
     static let backgroundMinimizeKey = "TTBackgroundMinimizeMinutes"
+    // MARK: Automation (ADR-0015)
+
+    static let automationKey = "TTAutomationEnabled"
+    static var automationEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: automationKey) }
+        set { UserDefaults.standard.set(newValue, forKey: automationKey) }
+    }
+
+    private var controlServer: ControlSocketServer?
+    private var controlHandler: ControlHandler?
+    private var announcedAutomationClient = false
+    /// Changing requests served since launch (shown in the menu).
+    private(set) var automationActions = 0
+    var isAutomationOn: Bool { controlServer != nil }
+
+    static var helpersURL: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers") }
+    static var mcpCommand: String? {
+        let tool = helpersURL.appendingPathComponent("tandemtabs-mcp")
+        guard FileManager.default.isExecutableFile(atPath: tool.path) else { return nil }
+        return "claude mcp add tandemtabs -- \"\(tool.path)\""
+    }
+
+    func setAutomationEnabled(_ on: Bool) {
+        Self.automationEnabled = on
+        on ? startAutomation() : stopAutomation()
+    }
+
+    func startAutomation() {
+        guard controlServer == nil else { return }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let handler = ControlHandler(
+            coordinator: coordinator,
+            appVersion: version,
+            displays: { Self.visibleDisplayFrames() },
+            setDiagnostics: { [weak self] on in self?.setRecordingDiagnostics(on) }
+        )
+        handler.onMutation = { [weak self] _ in self?.automationActions += 1 }
+        let server = ControlSocketServer { request in await handler.handle(request) }
+        server.onConnect = { [weak self] _ in
+            guard let self, !self.announcedAutomationClient else { return }
+            self.announcedAutomationClient = true
+            self.coordinator.post(.info, "An automation client (tandemctl or an AI agent) connected. Turn automation off in Settings at any time.")
+        }
+        do {
+            try server.start()
+            controlServer = server
+            controlHandler = handler
+        } catch {
+            coordinator.post(.error, "Automation could not start: \(error)")
+        }
+    }
+
+    func stopAutomation() {
+        controlServer?.stop()
+        controlServer = nil
+        controlHandler = nil
+    }
+
+    /// Visible frames of every display, top-left coordinates, primary first.
+    static func visibleDisplayFrames() -> [CGRect] {
+        guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return [] }
+        return NSScreen.screens.map { screen in
+            let f = screen.visibleFrame
+            return CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
+        }
+    }
+
     // MARK: Diagnostics (opt-in, local only)
 
     static let diagnosticsKey = "TTDiagnosticsEnabled"
@@ -161,6 +234,7 @@ final class AppCoordinator {
             MainActor.assumeIsolated { self?.coordinator.noteMouseUp() }
         }
         Task { await coordinator.start() }
+        if Self.automationEnabled { startAutomation() }
     }
 
     /// Saves pending state and releases system hooks. Called from `applicationShouldTerminate`.
@@ -168,6 +242,7 @@ final class AppCoordinator {
         await coordinator.waitForFrameSync()
         await coordinator.flush()
         await coordinator.diagnostics?.flush()
+        stopAutomation()
         coordinator.stop()
         hotkeys.unregisterAll()
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }

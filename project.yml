@@ -33,6 +33,10 @@ targets:
         NSHumanReadableCopyright: "© 2026 TandemTabs contributors. MIT License."
     entitlements:
       path: App/TandemTabs.entitlements
+    postBuildScripts:
+      - name: Embed command-line helpers (ADR-0015)
+        script: '"$SRCROOT/scripts/embed-helpers.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: TandemTabs
@@ -41,3 +45,5 @@ targets:
         CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The helper-embedding script runs `swift build` on the package.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

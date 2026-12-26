@@ -9,9 +9,11 @@ let package = Package(
             name: "TandemKit",
             targets: [
                 "TandemCore", "PrivateBridge", "WindowEngine", "Persistence", "GroupManager", "TandemUI",
-                "Coordinator",
+                "Coordinator", "TandemControl", "ControlServer",
             ]
         ),
+        .executable(name: "tandemctl", targets: ["tandemctl"]),
+        .executable(name: "tandemtabs-mcp", targets: ["tandemtabs-mcp"]),
         .library(name: "TandemTesting", targets: ["TandemTesting"]),
     ],
     targets: [
@@ -26,6 +28,11 @@ let package = Package(
         // GroupCoordinator: the single consumer of engine events; wires groups, persistence and tab bars.
         .target(name: "Coordinator", dependencies: ["TandemCore", "GroupManager", "Persistence", "TandemUI"]),
         .target(name: "TandemTesting", dependencies: ["TandemCore"]),
+        // ADR-0015: the control protocol (Foundation only), the app's socket server, and the clients.
+        .target(name: "TandemControl"),
+        .target(name: "ControlServer", dependencies: ["Coordinator", "TandemControl", "TandemCore", "GroupManager"]),
+        .executableTarget(name: "tandemctl", dependencies: ["TandemControl"]),
+        .executableTarget(name: "tandemtabs-mcp", dependencies: ["TandemControl"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
         .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemCore", "TandemTesting"]),
         .testTarget(
@@ -36,6 +43,10 @@ let package = Package(
         .testTarget(name: "WindowEngineTests", dependencies: ["WindowEngine", "PrivateBridge", "TandemCore"]),
         .testTarget(name: "TandemTestingTests", dependencies: ["TandemTesting"]),
         .testTarget(name: "TandemUITests", dependencies: ["TandemUI", "TandemTesting"]),
+        .testTarget(
+            name: "ControlTests",
+            dependencies: ["ControlServer", "TandemControl", "Coordinator", "TandemCore", "TandemTesting", "Persistence", "TandemUI"]
+        ),
         .testTarget(
             name: "CoordinatorTests",
             dependencies: ["Coordinator", "GroupManager", "Persistence", "TandemUI", "TandemCore", "TandemTesting"]

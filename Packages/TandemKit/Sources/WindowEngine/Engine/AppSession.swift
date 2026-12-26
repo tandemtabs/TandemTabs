@@ -162,11 +162,24 @@ actor AppSession {
 
         var seen: Set<UInt64> = []
         for (index, element) in list.enumerated() {
-            if let token = registry.token(for: element) {
-                seen.insert(token)
-                try refresh(token: token, index: index, listed: true)
-            } else if let token = try track(element, index: index) {
-                seen.insert(token)
+            // One window failing to read (common while an app is still creating its windows)
+            // must not hide the rest: before, the first failure aborted the whole pass and the
+            // later windows only appeared on the next activation (owner session 2026-12-26).
+            // A missing permission or a hung app still ends the pass.
+            do {
+                if let token = registry.token(for: element) {
+                    seen.insert(token)
+                    try refresh(token: token, index: index, listed: true)
+                } else if let token = try track(element, index: index) {
+                    seen.insert(token)
+                }
+            } catch {
+                switch error {
+                case .permissionDenied, .timeout: throw error
+                default:
+                    if let token = registry.token(for: element) { seen.insert(token) }
+                    continue
+                }
             }
         }
         for token in tracked.keys.sorted() where !seen.contains(token) {

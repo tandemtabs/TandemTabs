@@ -116,6 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        if app.isAutomationOn {
+            let actions = app.automationActions
+            menu.addItem(withTitle: actions == 0 ? "Automation: On" : "Automation: On (\(actions) change\(actions == 1 ? "" : "s"))",
+                         action: nil, keyEquivalent: "").isEnabled = false
+        }
         let record = menu.addItem(withTitle: "Record Diagnostics", action: #selector(toggleDiagnostics), keyEquivalent: "")
         record.state = app.isRecordingDiagnostics ? .on : .off
         record.toolTip = "Logs window events and timings (never window titles) to a local file, to track down glitches."
