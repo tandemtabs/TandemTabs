@@ -1,6 +1,6 @@
 # Picture in picture of a whole app window: design proposal
 
-Status: proposal, not built. Date: 2026-12-26. Owner request: "when I talked PiP I meant PiP of the
+Status: proposal; spike run 2026-12-26 (results below). Date: 2026-12-26. Owner request: "when I talked PiP I meant PiP of the
 whole application, not media."
 
 ## What the user gets
@@ -97,3 +97,38 @@ whole application, not media."
 2. ADR-0017 with the measured numbers.
 3. Build it behind the tab context menu and ⌃⌥P, with tests through a `FakeMirror`, as with
    `FakeWindowEngine`.
+
+## Spike results (2026-12-26, `Spikes/MirrorSpike`)
+Setup: MacBook (Apple Silicon), one 1440×900 display, macOS 15.7. The panel was 480 pt wide
+(960 px). Each run lasted 12 s and the first 2 s were dropped. "cpu" is the mirroring process only;
+WindowServer was 28–40 % throughout with the owner's apps open, and its baseline was 32 % before
+any capture.
+
+| Source | State | fps asked | Frames/s delivered | Non-blank | First frame | CPU (ours) | replayd | Memory |
+|---|---|---|---|---|---|---|---|---|
+| Ticker (changes at 30 Hz) | covered by 10 windows | 5 | 5.1 | 100 % | 0.25 s | 3.0 % | 0.5 % | 10 MB |
+| Ticker | covered | 15 | 15.0 | 100 % | 0.09 s | 2.5 % | 0.8 % | 10 MB |
+| Ticker | covered | 30 | 30.0 | 100 % | 0.06 s | 4.9 % | 1.9 % | 10 MB |
+| Chrome (background tab) | covered | 5 | 0.0 (static page: idle frames) | 99 % | 0.08 s | 4.3 % | 0.1 % | 10 MB |
+| VS Code (background tab) | covered | 5 | 0.3 | 100 % | 0.07 s | 0.8 % | 0.3 % | 10 MB |
+| Chrome (second window) | covered | 5 | 0.1 | 99 % | 0.07 s | 0.5 % | 0.3 % | 10 MB |
+| Ticker | **minimized** | 5 | **0** (no frames at all) | n/a | never | 0.1 % | n/a | 9 MB |
+
+Findings:
+1. **Covered windows are captured live and correctly.** Chrome (GPU compositing) and VS Code
+   (Electron) were not black. This is the background-tab case PiP needs, and it works.
+2. **Cost is small.** It is under 5 % of one core even at 30 fps, and about 10 MB. Static
+   windows cost almost nothing, because ScreenCaptureKit sends "idle" instead of frames. The CPU
+   for the static Chrome run (4.3 %) comes mostly from the spike's own once-per-second analysis
+   and setup.
+3. **Minimized windows produce no frames.** This confirms that PiP tabs must be exempt from
+   minimizing (ADR-0004 fallback, ADR-0012 auto-minimize), as split panes already are. The panel
+   should show the last frame plus "Minimized" when that happens anyway.
+4. **The first frame arrives in under 0.25 s,** so opening PiP feels instant.
+5. **Permission.** One Screen Recording grant was enough. While the permission was missing,
+   `CGRequestScreenCaptureAccess` returned false and ScreenCaptureKit failed with
+   `-3801 "user declined TCCs"`, which is easy to detect and surface. The monthly re-prompt on
+   macOS 15 was not observed, because it needs time to pass.
+
+Decision input for ADR-0017: build it. Default to 5 fps, rising to 15 fps on hover. Keep 30 fps as
+an option for video-like sources.
