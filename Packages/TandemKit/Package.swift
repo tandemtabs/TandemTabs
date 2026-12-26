@@ -36,6 +36,7 @@ let package = Package(
         .executableTarget(name: "tandemctl", dependencies: ["TandemControl"]),
         .executableTarget(name: "tandemtabs-mcp", dependencies: ["TandemControl"]),
         .testTarget(name: "TandemCoreTests", dependencies: ["TandemCore"]),
+        .testTarget(name: "WindowMirrorTests", dependencies: ["WindowMirror"]),
         .testTarget(name: "GroupManagerTests", dependencies: ["GroupManager", "TandemCore", "TandemTesting"]),
         .testTarget(
             name: "PersistenceTests",

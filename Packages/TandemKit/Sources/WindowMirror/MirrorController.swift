@@ -100,6 +100,9 @@ final class MirrorSession: NSObject, NSWindowDelegate {
     private var container: NSRect
     /// Distance of the panel from the container's right and bottom edges; kept when the group moves.
     private var anchor: CGPoint
+    /// Which part of the window the panel shows (pinch or ⌥-scroll to zoom, scroll to pan).
+    private var zoom = MirrorZoom()
+    private var configurationUpdatePending = false
     static let inset: CGFloat = 16
 
     init(window: WindowIdentifier, source: SCWindow, sourceFrame: CGRect, container: NSRect, stackIndex: Int) {
@@ -120,6 +123,12 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         view.onHover = { [weak self] hovering in self?.setFPS(hovering ? Self.hoverFPS : Self.baseFPS) }
         view.onDragEnded = { [weak self] in self?.snapInsideContainer() }
         view.onResizeEnded = { [weak self] in self?.resizeEnded() }
+        view.onZoom = { [weak self] factor, anchor in self?.changeZoom { $0.zoom(by: factor, at: anchor) } }
+        view.onPan = { [weak self] dx, dy in
+            guard let self else { return }
+            let size = self.panel.frame.size
+            self.changeZoom { $0.pan(dx: dx, dy: dy, panelSize: size) }
+        }
         view.maximumSize = { [weak self] in
             guard let self else { return CGSize(width: 10_000, height: 10_000) }
             return CGSize(width: self.container.width * 0.9, height: self.container.height * 0.9)
@@ -238,11 +247,34 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         Task { try? await stream.updateConfiguration(config) }
     }
 
+    /// Applies a zoom or pan. Gesture events arrive faster than the stream can be reconfigured,
+    /// so updates are coalesced to one per run-loop turn.
+    private func changeZoom(_ change: (inout MirrorZoom) -> Void) {
+        var next = zoom
+        change(&next)
+        guard next != zoom else { return }
+        zoom = next
+        guard !configurationUpdatePending else { return }
+        configurationUpdatePending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.configurationUpdatePending = false
+            self.updateConfiguration()
+        }
+    }
+
+    /// The window fills its group's content area, so the container's size is the window's size.
+    private var sourceSize: CGSize { container.size }
+
     private func configuration() -> SCStreamConfiguration {
-        let scale = panel.backingScaleFactor
         let config = SCStreamConfiguration()
-        config.width = max(Int(panel.frame.width * scale), 64)
-        config.height = max(Int(panel.frame.height * scale), 64)
+        let visible = zoom.sourceRect(windowSize: sourceSize)
+        if zoom.isZoomed { config.sourceRect = visible }
+        let sourceScale = NSScreen.screens.first { $0.frame.intersects(container) }?.backingScaleFactor ?? panel.backingScaleFactor
+        let pixels = MirrorCaptureSize.pixels(panelSize: panel.frame.size, backingScale: panel.backingScaleFactor,
+                                              source: visible, sourceScale: sourceScale)
+        config.width = pixels.width
+        config.height = pixels.height
         config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
         config.queueDepth = 3
         config.showsCursor = false
@@ -263,9 +295,10 @@ final class MirrorSession: NSObject, NSWindowDelegate {
 
     // MARK: Placement
 
-    /// 28 % of the group's width (200–480 pt), with the source's aspect ratio.
+    /// 36 % of the group's width (240–640 pt), with the source's aspect ratio. Big enough to read;
+    /// pinch to zoom in further.
     static func initialSize(for sourceFrame: CGRect, container: NSRect) -> CGSize {
-        let width = min(max(container.width * 0.28, 200), 480).rounded()
+        let width = min(max(container.width * 0.36, 240), 640).rounded()
         let aspect = sourceFrame.width > 0 ? sourceFrame.height / sourceFrame.width : 0.625
         return CGSize(width: width, height: max((width * min(max(aspect, 0.3), 2)).rounded(), 112))
     }
@@ -335,6 +368,10 @@ final class MirrorView: NSView {
     var onHover: (Bool) -> Void = { _ in }
     var onDragEnded: () -> Void = {}
     var onResizeEnded: () -> Void = {}
+    /// Zoom by a factor around a point given as a fraction of the panel (top-left origin).
+    var onZoom: (CGFloat, CGPoint) -> Void = { _, _ in }
+    /// Pan by scroll deltas in points (positive reveals content to the left / above).
+    var onPan: (CGFloat, CGFloat) -> Void = { _, _ in }
     var maximumSize: () -> CGSize = { CGSize(width: 10_000, height: 10_000) }
     static let minimumWidth: CGFloat = 160
     /// How close to an edge (pt) a press resizes instead of moving.
@@ -374,7 +411,28 @@ final class MirrorView: NSView {
         closeButton.alphaValue = 0
         closeButton.toolTip = "Close Picture in Picture"
         addSubview(closeButton)
-        toolTip = "Click to show the window"
+        toolTip = "Click to show the window. Pinch or ⌥-scroll to zoom, scroll to move around."
+    }
+
+    /// The pointer position as a fraction of the panel, top-left origin.
+    private func anchor(for event: NSEvent) -> CGPoint {
+        let point = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: point.x / max(bounds.width, 1), y: 1 - point.y / max(bounds.height, 1))
+    }
+
+    override func magnify(with event: NSEvent) {
+        onZoom(1 + event.magnification, anchor(for: event))
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 10
+        let dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * 10
+        if event.modifierFlags.contains(.option) {
+            // ⌥-scroll zooms, for mice without a pinch gesture: scrolling up zooms in.
+            onZoom(pow(1.01, dy), anchor(for: event))
+        } else {
+            onPan(dx, dy)
+        }
     }
 
     @available(*, unavailable)
