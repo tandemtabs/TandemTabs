@@ -2,6 +2,8 @@
 
 # TandemTabs
 
+![Lines of code and Claude tokens in this repo](.repo-stats/card.svg)
+
 [![CI](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml)
 
 **Tab together windows from any Mac app.** TandemTabs groups real windows from different
