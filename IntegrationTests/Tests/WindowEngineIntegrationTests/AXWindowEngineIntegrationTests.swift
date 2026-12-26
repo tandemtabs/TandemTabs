@@ -214,7 +214,7 @@ struct AXWindowEngineIntegrationTests {
         let window = try #require(try await windows(engine, pid: fixture.pid, count: 1).first)
 
         await log.clear()
-        try fixture.command("hang 3")
+        try fixture.command("hang 4")
         try await Task.sleep(for: .milliseconds(100))
         let start = Date()
         do {
@@ -225,7 +225,8 @@ struct AXWindowEngineIntegrationTests {
         }
         let elapsed = Date().timeIntervalSince(start)
         #expect(elapsed < 1.0, "a hung app must cost about one 0.25 s timeout, took \(elapsed)")
-        _ = try await log.waitFor("unresponsive") { $0 == .appUnresponsive(fixture.pid) }
+        // Reported only after the confirmation pause (AppSession.unresponsiveConfirmDelay).
+        _ = try await log.waitFor("unresponsive", timeout: 4) { $0 == .appUnresponsive(fixture.pid) }
         // Discovery keeps working and returns the last known window while the app hangs.
         let during = try await engine.discoverWindows().filter { $0.id.pid == fixture.pid }
         #expect(during.map(\.id) == [window.id])

@@ -328,3 +328,12 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - A panel shows only while its group is in use (same rule as the bar), inside the group's area, and never over other apps or groups. It keeps its spot when the group moves, and is capped at 90 % of the group. Only grouped windows can go into PiP. Removing, detaching or ungrouping the tab closes its panel.
 - Resizable from every edge and corner (resize cursors). The aspect ratio is kept, the capture resolution follows, and the panel stays inside the group. Dragging snaps to the group's edges.
 - Tests: unit 360/360 ×3. New: panelShowsOnlyWhileItsGroupIsInUse, panelStaysInsideTheGroupWhenItMoves, onlyGroupedWindowsGoIntoPictureInPicture, detachingTheTabClosesItsPanel. Checked on the real app with a screenshot: the panel sits in the group's bottom-right corner.
+
+## 2026-12-26: fix: no false "not responding" warnings; Mission Control findings
+- Diagnostics showed 23 `appUnresponsive` events today, for Chrome, Claude, ChatGPT and System Settings, while those apps were fine. A single Accessibility reply slower than 0.25 s marked the app as hung and posted a warning. The engine now checks the app again after 1.5 s and reports it only if it still does not answer. Any successful reply in between cancels the check. The integration test for a hang now waits up to 4 s (fixture hangs 4 s).
+- Tab switch timing from the same log: 50–350 ms. The time is the target app taking focus (the engine waits up to 400 ms for confirmation), not TandemTabs. Left as is.
+- Mission Control was opened once on the owner's screen (screenshot):
+  - The group shows as 7 separate windows mixed with other apps, and the bar is hidden (`.transient`).
+  - No events fired. Choosing a background tab's window works (it becomes the active tab).
+  - Public APIs can't group windows in Mission Control. Only minimized windows leave it.
+- Tests: unit 360/360 ×3. Integration tests not run.

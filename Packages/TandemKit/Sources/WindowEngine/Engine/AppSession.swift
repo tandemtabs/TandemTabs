@@ -39,6 +39,12 @@ actor AppSession {
     /// Engine-initiated minimize/deminimize: token → (expected minimized state, deadline).
     private var minimizeEchoes: [UInt64: (minimized: Bool, deadline: UInt64)] = [:]
     private var isUnresponsive = false
+    /// A timeout starts a check instead of an immediate `.appUnresponsive`: busy apps (Chrome,
+    /// Electron) often miss one 0.25 s reply while being fine. Only an app that still does not
+    /// answer after `unresponsiveConfirmDelay` is reported (owner saw false "not responding"
+    /// warnings for Chrome, Claude and System Settings, 2026-12-26).
+    private var unresponsiveCheck: Task<Void, Never>?
+    static let unresponsiveConfirmDelay: Duration = .milliseconds(1500)
     private var appHidden = false
     private var terminated = false
 
@@ -71,7 +77,7 @@ actor AppSession {
     private func ax<T>(_ window: WindowIdentifier?, _ body: () throws(AXFailure) -> T) throws(WindowEngineError) -> T {
         do {
             let value = try body()
-            isUnresponsive = false
+            markResponsive()
             return value
         } catch {
             throw map(error, window: window)
@@ -80,15 +86,35 @@ actor AppSession {
 
     private func map(_ failure: AXFailure, window: WindowIdentifier?) -> WindowEngineError {
         if failure.isTimeoutLike {
-            if !isUnresponsive {
-                isUnresponsive = true
-                sink.emit(.appUnresponsive(app.pid))
+            if !isUnresponsive, unresponsiveCheck == nil {
+                unresponsiveCheck = Task { await self.confirmUnresponsive() }
             }
         } else {
-            isUnresponsive = false
+            markResponsive()
         }
         if failure.isPermissionDenied { onPermissionDenied() }
         return failure.engineError(pid: app.pid, window: window)
+    }
+
+    private func markResponsive() {
+        isUnresponsive = false
+        unresponsiveCheck?.cancel()
+        unresponsiveCheck = nil
+    }
+
+    /// Asks the app once more after a pause; reports it only if it still does not answer.
+    private func confirmUnresponsive() async {
+        try? await Task.sleep(for: Self.unresponsiveConfirmDelay)
+        guard !Task.isCancelled, !terminated else { return }
+        unresponsiveCheck = nil
+        do {
+            _ = try appElement.string(kAXRoleAttribute)
+            isUnresponsive = false
+        } catch {
+            guard error.isTimeoutLike, !isUnresponsive else { return }
+            isUnresponsive = true
+            sink.emit(.appUnresponsive(app.pid))
+        }
     }
 
     // MARK: - Lifecycle
@@ -124,6 +150,7 @@ actor AppSession {
     func terminate() {
         guard !terminated else { return }
         terminated = true
+        unresponsiveCheck?.cancel()
         tracked.removeAll()
         shutdown()
     }
