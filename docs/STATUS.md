@@ -364,3 +364,9 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 ## 2026-12-26: research: PiP source of a hidden app gets no frames
 - Spike: a hidden app's window delivers 0 frames to ScreenCaptureKit (`MirrorSpike ticker --hide`). A PiP source must stay visible, so it stays in Mission Control. Details in docs/research/pip-whole-window.md.
 - Owner decision: keep "one window per group" as it is (hide apps, never minimize). No code change.
+
+## 2026-12-26: docs: downloads badge; PiP help text
+- README: shields.io badge with total GitHub release downloads, next to the CI badge (shows none until the first release).
+- `windows.pip` help text: the panel shows inside the window's group while that group is in use, not "on every desktop".
+- CLAUDE.md: commits and PR descriptions carry no Claude attribution.
+- Tests: unit 365/365.

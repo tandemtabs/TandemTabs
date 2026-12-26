@@ -4,7 +4,7 @@
 
 ![Lines of code and Claude tokens in this repo](.repo-stats/card.svg)
 
-[![CI](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml)
+[![CI](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tandemtabs/TandemTabs/actions/workflows/ci.yml) [![Downloads](https://img.shields.io/github/downloads/tandemtabs/TandemTabs/total?label=downloads&color=FF6B00)](https://github.com/tandemtabs/TandemTabs/releases)
 
 **Tab together windows from any Mac app.** TandemTabs groups real windows from different
 applications (Chrome, Terminal, VS Code, Finder, Slack…) behind one tab bar, so they move,

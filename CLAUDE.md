@@ -21,3 +21,4 @@ Open source (MIT), free. Read `docs/PROJECT_PLAN.md` first; progress lives in `d
   Still verify locally before pushing. Never add schedules or `pull_request_target` without asking the owner.
 - Repos in the `tandemtabs` org are public (since 2026-12-26). Never commit secrets, personal paths or
   screenshots of the owner's own windows. Never change visibility, rulesets or security settings without asking.
+- Commit messages and PR descriptions have no Claude attribution: no `Co-Authored-By: Claude` trailer, no "Generated with Claude Code" line.
