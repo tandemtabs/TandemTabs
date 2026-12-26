@@ -284,3 +284,11 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Selecting a third tab, closing or removing a pane, or End Side by Side returns the group to one window at a time.
 - Tests: unit 346/346 ×3. New: SplitViewTests (10) and ControlTests.splitsAndUnsplitsAGroup. The hotkey count is now 16.
 - Not run on the real app yet. The owner should try it: right-click a tab → Show Side by Side with Current Tab.
+
+## 2026-12-26: docs: picture-in-picture design (whole app window)
+- `docs/research/pip-whole-window.md`: a live ScreenCaptureKit mirror of one window, covered or not, in a floating non-activating panel on every Space.
+  - Click brings the real window forward. 5 fps by default, paused when it can't be seen.
+  - Screen Recording is asked only on first use. PiP tabs are exempt from minimize.
+- Not built. Next is a one-day spike that needs the owner present (Screen Recording prompt), then ADR-0017.
+- Cleanup: quit 18 leftover FixtureApp instances from the interrupted integration runs. Automation is set back to off for the next launch (`TTAutomationEnabled` NO); the running app keeps its socket until it restarts.
+- Integration tests are still not re-run: the screen is locked.
