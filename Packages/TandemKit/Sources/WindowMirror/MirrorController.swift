@@ -17,11 +17,13 @@ public final class MirrorController: PictureInPictureHosting {
     public var onActivate: @MainActor (WindowIdentifier) -> Void = { _ in }
     public var onClosed: @MainActor (WindowIdentifier) -> Void = { _ in }
     private var sessions: [WindowIdentifier: MirrorSession] = [:]
+    private var opening: Set<WindowIdentifier> = []
 
     public init() {}
 
     public func open(_ window: WindowIdentifier, sourceFrame: CGRect, container: CGRect) async throws(PictureInPictureError) {
-        if sessions[window] != nil { return }
+        // A second open while the first is still starting would leave an orphaned panel.
+        if sessions[window] != nil || opening.contains(window) { return }
         guard let number = window.cgWindowID else { throw .windowUnavailable }
         guard CGPreflightScreenCaptureAccess() else {
             _ = CGRequestScreenCaptureAccess() // the system prompt, shown once
@@ -41,11 +43,16 @@ public final class MirrorController: PictureInPictureHosting {
         let session = MirrorSession(window: window, source: scWindow, sourceFrame: sourceFrame,
                                     container: MirrorSession.appKitRect(container), stackIndex: sessions.count)
         session.onActivate = { [weak self] in self?.onActivate(window) }
-        session.onClose = { [weak self, weak session] in
-            guard let self, self.sessions.removeValue(forKey: window) != nil else { return }
-            session?.tearDown()
+        session.onClose = { [weak self] in
+            // Tear down the session taken out of the table, never a weak copy: removing it drops
+            // the last strong reference, and a weak copy is then nil, which left the panel on
+            // screen and the capture running (the PiP close button "did nothing").
+            guard let self, let closing = self.sessions.removeValue(forKey: window) else { return }
+            closing.tearDown()
             self.onClosed(window)
         }
+        opening.insert(window)
+        defer { opening.remove(window) }
         do {
             try await session.start()
         } catch {
@@ -83,7 +90,11 @@ final class MirrorSession: NSObject, NSWindowDelegate {
     private let view: MirrorView
     private let output: FrameOutput
     private var stream: SCStream?
+    /// Whether the capture should run (the panel is shown).
     private var capturing = false
+    /// Whether the stream is running now; changes only when a queued start/stop finishes.
+    private var streamRunning = false
+    private var captureChange: Task<Void, Never>?
     private var fps = MirrorSession.baseFPS
     /// The group's content area (AppKit coordinates). The panel always stays inside it.
     private var container: NSRect
@@ -123,6 +134,7 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         try await stream.startCapture()
         self.stream = stream
         capturing = true // the coordinator shows or hides it right after
+        streamRunning = true
     }
 
     func setVisible(_ visible: Bool) {
@@ -176,22 +188,41 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         let stream = self.stream
         self.stream = nil
         capturing = false
-        if let stream { Task { try? await stream.stopCapture() } }
+        let previous = captureChange
+        captureChange = nil
+        if let stream { Task { await previous?.value; try? await stream.stopCapture() } }
         panel.delegate = nil
         panel.close()
     }
 
-    private func pauseCapture() {
-        guard capturing, let stream else { return }
-        capturing = false
-        Task { try? await stream.stopCapture() }
+    private func pauseCapture() { setCapturing(false) }
+    private func resumeCapture() { setCapturing(true) }
+
+    /// Starts and stops run one after another. A start issued while a stop was still in flight
+    /// failed, and the panel closed itself seconds after opening (hide/show while switching tabs).
+    private func setCapturing(_ on: Bool) {
+        guard stream != nil else { return }
+        capturing = on
+        let previous = captureChange
+        captureChange = Task { [weak self] in
+            await previous?.value
+            await self?.applyCapture()
+        }
     }
 
-    private func resumeCapture() {
-        guard !capturing, let stream else { return }
-        capturing = true
-        Task { [weak self] in
-            do { try await stream.startCapture() } catch { self?.onClose() }
+    private func applyCapture() async {
+        guard let stream, capturing != streamRunning else { return }
+        let start = capturing
+        do {
+            if start { try await stream.startCapture() } else { try await stream.stopCapture() }
+            streamRunning = start
+        } catch {
+            if start {
+                NSLog("TandemTabs PiP: capture could not restart: %@", error.localizedDescription)
+                onClose()
+            } else {
+                streamRunning = false // a stream that won't stop has stopped
+            }
         }
     }
 
@@ -268,6 +299,7 @@ final class FrameOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         // The window closed or capture was revoked: the panel goes away.
+        NSLog("TandemTabs PiP: capture stopped: %@", error.localizedDescription)
         Task { @MainActor [onStop] in onStop() }
     }
 }

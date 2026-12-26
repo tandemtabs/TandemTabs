@@ -354,3 +354,9 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 ## 2026-12-26: fix: "one window per group" never minimizes (owner)
 - A background window whose app is in use elsewhere (a second VS Code window) stays behind the current tab instead of being minimized. Its app is hidden once all of the app's windows are background tabs. A group's own "Minimize Background Tabs", the minutes timer and the fit fallback still minimize. ADR-0012 amendment 3.
 - Tests: unit 365/365 ×3 (MissionControlTests updated: the default leaves windows that can't be hidden alone, and the explicit per-group choice still minimizes).
+
+## 2026-12-26: fix: PiP close button left the panel on screen (owner)
+- Cause: the close path tore the session down through a weak reference, after removing it from the table. Removing it dropped the last strong reference, so teardown was skipped. The coordinator recorded the panel as closed, but the panel stayed on screen and its capture kept running. Clicking close again did nothing because the panel no longer belonged to anything. The session taken out of the table is now torn down directly.
+- Also: a second open of the same window while the first is still starting is ignored, so it can't leave an orphaned panel. Hiding and showing a panel now queues capture stop/start instead of overlapping them. Capture stops are logged with NSLog ("TandemTabs PiP: …").
+- Verified on the real app: reproduced first (a synthetic click on the close button left the panel and the coordinator had no PiP). After the fix, the owner opened and closed the panel twice and it went away each time.
+- Tests: unit 365/365. Not unit-tested: MirrorSession needs a live SCWindow.
