@@ -370,3 +370,14 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - `windows.pip` help text: the panel shows inside the window's group while that group is in use, not "on every desktop".
 - CLAUDE.md: commits and PR descriptions carry no Claude attribution.
 - Tests: unit 365/365.
+
+## 2026-12-26: tab bar shape, sharper PiP with zoom, PiP in side by side (owner, demo video)
+- Done: the tab bar is drawn as a pill. All four corners use the macOS window radius (10 pt), there is a 1 pt transparent gap above the window (clicks go through), and a thin inner border is brighter at the top. Panel geometry and window frames are unchanged.
+- Done: PiP is sharper and bigger. It captures at 2× the panel's pixels (capped at what the window really has), and the default size is 36% of the group width (240–640 pt) instead of 28% (200–480 pt).
+- Done: zoom inside a PiP panel: pinch or ⌥-scroll to zoom (up to 4×), scroll to pan. The zoom crops the capture (`sourceRect`), so zoomed text is captured at full detail. Math in `MirrorZoom`; new `WindowMirrorTests` target.
+- Fixed: PiP of a hidden third tab while two tabs are side by side (seen when Claude did it through MCP):
+  - The brought-back window covered one pane. Only the focused pane was raised again; now both panes are.
+  - The panel stayed black. Focus was restored before the window counted as a PiP window, so the background tidy-up hid its app again, and a hidden app draws nothing. Focus is now restored after the panel opens.
+- Verified on the real app: the demo recording shows Claude Code calling the MCP tools, the lesson and notes side by side, and the terminal live in PiP.
+- Tests: unit 371/371. New: MirrorZoomTests (5) and bringingBackAWindowForPictureInPictureKeepsBothSplitPanesOnTop. The new test fails on the old code for both bugs.
+- Not unit-tested: tab bar drawing (SwiftUI) and the live capture configuration (needs a real SCWindow).
