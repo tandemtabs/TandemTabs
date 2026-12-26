@@ -28,6 +28,15 @@ struct TabStripView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            bar
+            // Transparent, so clicks here go through to the window below.
+            Color.clear.frame(height: TabBarGeometry.windowGap).allowsHitTesting(false)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var bar: some View {
         GeometryReader { geometry in
             let available = geometry.size.width - Self.plusButtonWidth - Self.horizontalPadding * 3
             let layout = TabStripLayout(
@@ -45,7 +54,7 @@ struct TabStripView: View {
             .contentShape(Rectangle())
             .gesture(groupDragGesture)
         }
-        .frame(minHeight: appearance.barHeight, maxHeight: appearance.barHeight)
+        .frame(minHeight: barShapeHeight, maxHeight: barShapeHeight)
         .coordinateSpace(.named(Self.stripSpace))
         .background(barBackground)
         .contentShape(Rectangle())
@@ -69,18 +78,33 @@ struct TabStripView: View {
 
     // MARK: Pieces
 
+    /// The drawn bar: the panel height minus the gap above the window.
+    private var barShapeHeight: CGFloat { appearance.barHeight - TabBarGeometry.windowGap }
+
     private var barBackground: some View {
-        UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
+        let shape = RoundedRectangle(cornerRadius: TabBarGeometry.cornerRadius, style: .continuous)
+        return shape
             .fill(Color(nsColor: .windowBackgroundColor))
             .overlay {
                 if appearance.tinted {
-                    UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-                        .fill(appearance.accentColor.opacity(0.14))
+                    shape.fill(appearance.accentColor.opacity(0.14))
                 }
             }
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 1)
-            }
+            .overlay { innerBorder(shape) }
+    }
+
+    /// A hairline just inside the edge, brighter at the top, like the inner border macOS and
+    /// VS Code draw on dark windows. In light mode it is a soft dark line instead.
+    @Environment(\.colorScheme) private var colorScheme
+
+    private func innerBorder(_ shape: RoundedRectangle) -> some View {
+        let dark = colorScheme == .dark
+        let base: Color = dark ? .white : .black
+        let gradient = LinearGradient(
+            colors: dark ? [base.opacity(0.18), base.opacity(0.07)] : [base.opacity(0.10), base.opacity(0.14)],
+            startPoint: .top, endPoint: .bottom
+        )
+        return shape.strokeBorder(gradient, lineWidth: 1)
     }
 
     private func tabScroller(layout: TabStripLayout) -> some View {

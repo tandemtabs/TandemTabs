@@ -80,6 +80,11 @@ public struct TabStripLayout: Equatable, Sendable {
 /// Converts between the group's content frame and the tab bar panel frame.
 public enum TabBarGeometry {
     public static let barHeight: CGFloat = 34
+    /// Transparent space between the bottom of the drawn bar and the window below it. The panel
+    /// still sits directly on the content; the bar is drawn this much shorter, as a rounded pill.
+    public static let windowGap: CGFloat = 1
+    /// Corner radius of the drawn bar (all four corners): the macOS titled-window radius.
+    public static let cornerRadius: CGFloat = 10
 
     /// The panel frame in AppKit screen coordinates (bottom-left origin) for a group whose
     /// content frame is given in global top-left coordinates (AX convention).
