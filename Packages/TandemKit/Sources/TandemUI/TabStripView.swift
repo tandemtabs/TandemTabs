@@ -179,6 +179,11 @@ struct TabStripView: View {
                 model.showSideBySide(item.id)
             }
         }
+        if item.status == .pictureInPicture || item.status == .bound {
+            Button(item.status == .pictureInPicture ? "Close Picture in Picture" : "Picture in Picture") {
+                model.togglePictureInPicture(item.id)
+            }
+        }
         Divider()
         Button("Detach") { model.detach(item.id) }
         Button("Remove from Group") { model.remove(item.id) }
@@ -367,6 +372,7 @@ private struct TabCell: View {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(item.status == .disconnected || item.status == .minimized || item.status == .hiddenNativeTab
+                    || item.status == .pictureInPicture
                     ? Color.secondary : Color.orange)
         }
     }

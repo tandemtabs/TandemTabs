@@ -302,6 +302,7 @@ extension GroupCoordinator {
 
     /// Creates, updates, shows/hides and closes bars to match the workspace.
     func refreshBars() {
+        refreshPictureInPicture()
         let liveGroups = Set(workspace.groups.map(\.id))
         for (id, bar) in bars where !liveGroups.contains(id) {
             bar.close()
@@ -398,6 +399,7 @@ extension GroupCoordinator {
         intents.toggleFillScreen = { [weak self] in Task { await self?.toggleFillScreen(groupID) } }
         intents.showSideBySide = { [weak self] tabID in Task { await self?.showSideBySide(tabID) } }
         intents.endSideBySide = { [weak self] in Task { await self?.endSideBySide(groupID) } }
+        intents.togglePictureInPicture = { [weak self] tabID in Task { await self?.togglePictureInPicture(tabID) } }
         intents.setMinimizesInactiveTabs = { [weak self] enabled in
             Task { await self?.setMinimizesInactiveTabs(groupID, enabled) }
         }

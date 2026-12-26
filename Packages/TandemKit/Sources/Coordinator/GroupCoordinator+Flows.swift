@@ -263,7 +263,7 @@ extension GroupCoordinator {
     /// True when this window is minimized while its tab is not selected: it cannot fit the group
     /// (ADR-0004 fallback) or its group minimizes background tabs (ADR-0012).
     func minimizesWhenInactive(_ id: WindowIdentifier) -> Bool {
-        if isSplitPane(id) { return false } // both panes stay on screen (ADR-0016)
+        if isSplitPane(id) || pipWindows.contains(id) { return false } // on screen (ADR-0016/0017)
         if minimizeFallback.contains(id) { return true }
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) else { return false }
         return group.minimizesInactiveTabs == true
@@ -277,7 +277,7 @@ extension GroupCoordinator {
         let active = group.activeTabID.flatMap(boundWindow(of:))
         var restored = false
         for tab in group.tabs {
-            guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil, !isSplitPane(window) else { continue }
+            guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil, !isSplitPane(window), !pipWindows.contains(window) else { continue }
             if enabled {
                 if windows[window]?.isMinimized != true { await minimizeForFallback(window) }
             } else if !minimizeFallback.contains(window), windows[window]?.isMinimized == true {
@@ -432,6 +432,7 @@ extension GroupCoordinator {
         case let .selectTab(number): await selectTab(number: number)
         case .toggleFillScreen: await toggleFillScreen()
         case .toggleSideBySide: await toggleSideBySide()
+        case .togglePictureInPicture: await togglePictureInPicture()
         case .focusTabBar: focusTabBar()
         }
     }

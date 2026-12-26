@@ -181,7 +181,7 @@ private typealias W = FakeWindowEngine
 
         let hotkeys = FakeHotkeys()
         h.coordinator.installHotkeys(using: hotkeys)
-        #expect(hotkeys.registered.count == 16)
+        #expect(hotkeys.registered.count == 17)
 
         hotkeys.press(.nextTab)
         try await eventually { h.coordinator.group(groupID)?.activeTabID == tabs[0] }

@@ -17,6 +17,8 @@ public enum TabStatus: Sendable, Equatable {
     /// The window is a background tab of the app's own native tabs (ADR-0009). Shown dimmed;
     /// selecting the tab asks the app to show it.
     case hiddenNativeTab
+    /// The window is shown in a picture-in-picture panel (ADR-0017).
+    case pictureInPicture
 
     /// Combines the binding with live window facts. Priority: no window > unresponsive >
     /// fullscreen > minimized > bound.
@@ -45,7 +47,7 @@ public enum TabStatus: Sendable, Equatable {
     public var isDimmed: Bool {
         switch self {
         case .disconnected, .searching, .ambiguous, .minimized, .hiddenNativeTab: true
-        case .bound, .unresponsive, .fullscreenUnsupported: false
+        case .bound, .unresponsive, .fullscreenUnsupported, .pictureInPicture: false
         }
     }
 
@@ -59,6 +61,7 @@ public enum TabStatus: Sendable, Equatable {
         case .minimized: "arrow.down.right.and.arrow.up.left"
         case .fullscreenUnsupported: "arrow.up.left.and.arrow.down.right"
         case .hiddenNativeTab: "square.on.square"
+        case .pictureInPicture: "pip"
         }
     }
 
@@ -73,6 +76,7 @@ public enum TabStatus: Sendable, Equatable {
         case .minimized: "Minimized: select to restore"
         case .fullscreenUnsupported: "Full screen: not supported in a group"
         case .hiddenNativeTab: "Hidden behind another tab in its app: select to show"
+        case .pictureInPicture: "In picture in picture"
         }
     }
 }

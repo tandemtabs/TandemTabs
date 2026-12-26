@@ -101,6 +101,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                       action: #selector(toggleSideBySide), keyEquivalent: "s")
         sideBySide.keyEquivalentModifierMask = [.control, .option]
         sideBySide.isEnabled = target.flatMap { app.coordinator.workspace.group(withID: $0) }.map { $0.tabs.count >= 2 } ?? false
+        let focused = app.coordinator.focusedWindow
+        let inPiP = focused.map(app.coordinator.isInPictureInPicture) ?? false
+        let pip = menu.addItem(withTitle: inPiP ? "Close Picture in Picture" : "Picture in Picture",
+                               action: #selector(togglePictureInPicture), keyEquivalent: "p")
+        pip.keyEquivalentModifierMask = [.control, .option]
+        pip.isEnabled = focused != nil
+        let pipCount = app.coordinator.pictureInPictureWindows.count
+        if pipCount > 0 {
+            menu.addItem(withTitle: pipCount == 1 ? "Close the Picture in Picture Panel" : "Close All \(pipCount) Picture in Picture Panels",
+                         action: #selector(closeAllPictureInPicture), keyEquivalent: "")
+        }
         menu.addItem(autoMinimizeItem())
         let ungroup = menu.addItem(withTitle: "Ungroup All", action: #selector(ungroupAll), keyEquivalent: "")
         ungroup.isEnabled = !app.coordinator.workspace.groups.isEmpty
@@ -229,6 +240,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleFillScreen() {
         Task { await app.coordinator.toggleFillScreen() }
+    }
+
+    @objc private func togglePictureInPicture() {
+        Task { await app.coordinator.togglePictureInPicture() }
+    }
+
+    @objc private func closeAllPictureInPicture() {
+        Task {
+            for window in app.coordinator.pictureInPictureWindows {
+                await app.coordinator.setPictureInPicture(false, for: window)
+            }
+        }
     }
 
     @objc private func toggleSideBySide() {

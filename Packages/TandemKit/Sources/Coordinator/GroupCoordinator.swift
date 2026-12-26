@@ -163,6 +163,12 @@ public final class GroupCoordinator {
     var fullscreenConversions: [WindowIdentifier: Task<Void, Never>] = [:]
     /// ADR-0016: the tab that was active before the current one, per group (⌃⌥S partner).
     var previousActiveTabs: [WindowGroup.ID: GroupTab.ID] = [:]
+    /// ADR-0017: windows shown in a picture-in-picture panel.
+    var pipWindows: Set<WindowIdentifier> = []
+    /// Shows picture-in-picture panels (the app sets a ScreenCaptureKit host; nil = unavailable).
+    public var pictureInPicture: (any PictureInPictureHosting)? {
+        didSet { wirePictureInPicture() }
+    }
     /// ADR-0014: the green button on a grouped window fills the screen with the group instead of
     /// native full screen. The app sets the user's choice.
     public var fullscreenFillsGroup = true
@@ -228,6 +234,7 @@ public final class GroupCoordinator {
 
     /// Stops consuming events, cancels timers and closes every bar. Call `flush()` first on quit.
     public func stop() {
+        closeAllPictureInPicture()
         eventsTask?.cancel()
         eventsTask = nil
         for task in orderingTasks.values { task.cancel() }
@@ -400,6 +407,7 @@ public final class GroupCoordinator {
                !minimizeFallback.contains(id), group.minimizesInactiveTabs == true || autoMinimized.contains(id) {
                 status = .bound
             }
+            if status == .bound, let id = boundWindow(of: tab.id), pipWindows.contains(id) { status = .pictureInPicture }
             if status != .bound { result[tab.id] = status }
         }
         return result

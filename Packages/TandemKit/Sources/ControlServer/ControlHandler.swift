@@ -157,6 +157,11 @@ public final class ControlHandler {
             let tabID = try tab(p)
             await coordinator.removeTab(tabID)
             return .object(["removed": .string(tabID.uuidString)])
+        case "windows.pip":
+            let id = try window(try string(p, "window"))
+            let on = try boolean(p, "on")
+            guard await coordinator.setPictureInPicture(on, for: id) else { throw failure("change picture in picture") }
+            return .object(["window": .string(id.shortID), "pictureInPicture": .bool(coordinator.isInPictureInPicture(id))])
         case "windows.focus":
             let id = try window(try string(p, "window"))
             if let tabID = coordinator.tabID(boundTo: id) {
@@ -252,6 +257,7 @@ public final class ControlHandler {
             "id": .string(d.id.shortID), "app": .string(d.appName), "bundleId": d.bundleIdentifier.map(JSONValue.string) ?? .null,
             "title": .string(d.title), "frame": json(d.frame), "minimized": .bool(d.isMinimized), "fullscreen": .bool(d.isFullscreen),
             "focused": .bool(coordinator.focusedWindow == d.id),
+            "pictureInPicture": .bool(coordinator.isInPictureInPicture(d.id)),
         ]
         if let tabID = coordinator.tabID(boundTo: d.id) {
             object["tab"] = .string(tabID.uuidString)

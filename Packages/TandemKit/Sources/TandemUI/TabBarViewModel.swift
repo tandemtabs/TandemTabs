@@ -39,6 +39,8 @@ public struct TabBarIntents {
     public var showSideBySide: @MainActor (GroupTab.ID) -> Void = { _ in }
     /// Back to one tab at a time.
     public var endSideBySide: @MainActor () -> Void = {}
+    /// Show the tab's window in a picture-in-picture panel, or close it (ADR-0017).
+    public var togglePictureInPicture: @MainActor (GroupTab.ID) -> Void = { _ in }
 
     public init() {}
 }
@@ -242,6 +244,7 @@ public final class TabBarViewModel {
     public func toggleFillScreen() { intents.toggleFillScreen() }
     public func showSideBySide(_ tabID: GroupTab.ID) { intents.showSideBySide(tabID) }
     public func endSideBySide() { intents.endSideBySide() }
+    public func togglePictureInPicture(_ tabID: GroupTab.ID) { intents.togglePictureInPicture(tabID) }
 
     public func toggleMinimizesInactiveTabs() {
         let enabled = !minimizesInactiveTabs

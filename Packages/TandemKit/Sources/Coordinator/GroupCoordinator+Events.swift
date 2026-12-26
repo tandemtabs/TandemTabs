@@ -179,6 +179,7 @@ extension GroupCoordinator {
         minimizeFallback.remove(id)
         autoMinimized.remove(id)
         expectedFrames[id] = nil
+        if pipWindows.remove(id) != nil { pictureInPicture?.close(id) }
         if focusedWindow == id { focusedWindow = nil }
     }
 

@@ -9,7 +9,7 @@ let package = Package(
             name: "TandemKit",
             targets: [
                 "TandemCore", "PrivateBridge", "WindowEngine", "Persistence", "GroupManager", "TandemUI",
-                "Coordinator", "TandemControl", "ControlServer",
+                "Coordinator", "TandemControl", "ControlServer", "WindowMirror",
             ]
         ),
         .executable(name: "tandemctl", targets: ["tandemctl"]),
@@ -30,6 +30,8 @@ let package = Package(
         .target(name: "TandemTesting", dependencies: ["TandemCore"]),
         // ADR-0015: the control protocol (Foundation only), the app's socket server, and the clients.
         .target(name: "TandemControl"),
+        // ADR-0017: picture in picture; the only module that imports ScreenCaptureKit.
+        .target(name: "WindowMirror", dependencies: ["Coordinator", "TandemCore"]),
         .target(name: "ControlServer", dependencies: ["Coordinator", "TandemControl", "TandemCore", "GroupManager"]),
         .executableTarget(name: "tandemctl", dependencies: ["TandemControl"]),
         .executableTarget(name: "tandemtabs-mcp", dependencies: ["TandemControl"]),

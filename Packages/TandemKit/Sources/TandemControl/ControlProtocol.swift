@@ -103,6 +103,9 @@ public enum ControlProtocol {
         Method(name: "tabs.remove", summary: "Remove a tab from its group. Never closes the window.", params: [
             ("tab", "string", "Tab id.", true),
         ], mutates: true),
+        Method(name: "windows.pip", summary: "Show a window live in a small floating picture-in-picture panel (on every desktop), or close it. Use it to keep a build, test run or log in view for the user. Needs Screen Recording permission for TandemTabs.", params: [
+            ("window", "string", "Window id (pid:token) from windows.list.", true), ("on", "boolean", "true = open, false = close.", true),
+        ], mutates: true),
         Method(name: "windows.focus", summary: "Bring a window to the front (selects its tab if it is grouped).", params: [
             ("window", "string", "Window id (pid:token).", true),
         ], mutates: true),

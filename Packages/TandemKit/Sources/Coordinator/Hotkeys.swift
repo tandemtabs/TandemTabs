@@ -17,6 +17,8 @@ public enum HotkeyAction: Hashable, Sendable {
     case toggleFillScreen
     /// ⌃⌥S: the active tab side by side with the previous one, or back to one (ADR-0016).
     case toggleSideBySide
+    /// ⌃⌥P: the focused window in picture in picture, or close its panel (ADR-0017).
+    case togglePictureInPicture
     /// ⌃⌥B: keyboard focus to the current group's tab bar (arrows, Return, Delete, Esc).
     case focusTabBar
 }
@@ -39,7 +41,7 @@ public struct HotkeyBinding: Hashable, Sendable {
 
     public static let controlOption = UInt32(controlKey | optionKey)
 
-    /// The MVP hotkeys: ⌃⌥T, ⌃⌥A, ⌃⌥←/→, ⌃⌥F, ⌃⌥S, ⌃⌥B, ⌃⌥1…9.
+    /// The MVP hotkeys: ⌃⌥T, ⌃⌥A, ⌃⌥←/→, ⌃⌥F, ⌃⌥S, ⌃⌥P, ⌃⌥B, ⌃⌥1…9.
     public static let defaults: [HotkeyBinding] = {
         var bindings = [
             HotkeyBinding(action: .newGroupFromFrontWindow, keyCode: UInt32(kVK_ANSI_T), modifiers: controlOption, displayName: "⌃⌥T"),
@@ -48,6 +50,7 @@ public struct HotkeyBinding: Hashable, Sendable {
             HotkeyBinding(action: .nextTab, keyCode: UInt32(kVK_RightArrow), modifiers: controlOption, displayName: "⌃⌥→"),
             HotkeyBinding(action: .toggleFillScreen, keyCode: UInt32(kVK_ANSI_F), modifiers: controlOption, displayName: "⌃⌥F"),
             HotkeyBinding(action: .toggleSideBySide, keyCode: UInt32(kVK_ANSI_S), modifiers: controlOption, displayName: "⌃⌥S"),
+            HotkeyBinding(action: .togglePictureInPicture, keyCode: UInt32(kVK_ANSI_P), modifiers: controlOption, displayName: "⌃⌥P"),
             HotkeyBinding(action: .focusTabBar, keyCode: UInt32(kVK_ANSI_B), modifiers: controlOption, displayName: "⌃⌥B"),
         ]
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]

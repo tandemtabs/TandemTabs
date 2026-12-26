@@ -303,3 +303,19 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - Toggles now redraw reliably: they use local state that writes through to the app.
 - Opening TandemTabs again while it runs (Finder, Spotlight, `open`) shows Settings.
 - Tests: unit 347/347 ×2. New: settingsFitOnTheScreenInToolbarPanes. Checked on the real app with a screenshot.
+
+## 2026-12-26: feat: picture in picture of whole windows (ADR-0017)
+- Spike first (`Spikes/MirrorSpike`, results in docs/research/pip-whole-window.md):
+  - Covered windows capture live (Chrome and VS Code included).
+  - Under 5 % CPU at 30 fps, about 10 MB.
+  - Minimized windows give no frames.
+  - The panel stays on all Spaces and next to full screen apps (owner checked).
+- Opening PiP: right-click a tab → Picture in Picture, ⌃⌥P for the focused window, the menu bar item, or control `windows.pip`. `windows.list` reports `pictureInPicture`.
+- New `WindowMirror` module (ScreenCaptureKit, a renderer with no CPU copy) and `PictureInPictureHosting` in Coordinator.
+- Panel behaviour:
+  - 5 fps, 15 fps on hover. Hidden and capture stopped while its window is focused.
+  - Click selects the tab. Drag snaps to edges; resizing keeps the aspect ratio.
+  - Closes with its window.
+  - PiP windows are never minimized. A tab badge shows which tabs are in PiP.
+- Screen Recording is asked on first use. If denied, a notice explains where to allow it.
+- Tests: unit 356/356 ×3. New: PictureInPictureTests (9) with a fake host. The hotkey count is now 17.

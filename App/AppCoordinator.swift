@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import ControlServer
+import WindowMirror
 import Coordinator
 import OSLog
 import SwiftUI
@@ -33,6 +34,7 @@ final class AppCoordinator {
         coordinator.backgroundMinimizeDelay = Self.backgroundMinimizeMinutes.map { .seconds($0 * 60) }
         coordinator.fullscreenFillsGroup = Self.fullscreenFillsGroup
         if Self.diagnosticsEnabled { coordinator.diagnostics = DiagnosticsRecorder() }
+        coordinator.pictureInPicture = MirrorController()
         coordinator.barHeight = TabBarAppearance.shared.barHeight
         TabBarAppearance.shared.onChange = { [weak self] heightChanged in
             guard heightChanged, let self else { return }
