@@ -70,11 +70,11 @@ extension GroupCoordinator {
             post(.info, "\(subject(for: window)) is in full screen, so it can't be shown in picture in picture.")
             return false
         }
-        // A minimized window draws nothing, so the panel would stay empty (spike, 2026-12-26).
-        if isOffScreen(window) {
+        // A minimized or hidden window draws nothing, so the panel would stay empty (spike, 2026-12-26).
+        let broughtBack = isOffScreen(window)
+        if broughtBack {
             guard await bringBack(window) else { return false }
             autoMinimized.remove(window)
-            if let front = focusedWindow, front != window { try? await engine.focus(front) }
         }
         do throws(PictureInPictureError) {
             try await host.open(window, sourceFrame: descriptor.frame, container: container)
@@ -91,8 +91,24 @@ extension GroupCoordinator {
         }
         pipWindows.insert(window)
         trace("pip.open", ["win": window.shortID])
+        // Put the front window(s) back on top only now: once the window is in `pipWindows` it is
+        // exempt from background hiding. Refocusing earlier let the tidy-up hide its app again,
+        // and a hidden app's window draws nothing (black panel).
+        if broughtBack { await restoreFrontAfterBringingBack(window) }
         refreshBars()
         return true
+    }
+
+    /// The focused window goes back in front of a window brought back for picture in picture. In
+    /// side by side both panes do; raising only the focused one left the brought-back window
+    /// covering the other pane (PiP of a third tab via MCP, 2026-12-26).
+    private func restoreFrontAfterBringingBack(_ window: WindowIdentifier) async {
+        guard let front = focusedWindow, front != window else { return }
+        if let pane = splitPane(of: front) {
+            let partner = pane.isLeading ? pane.split.trailing : pane.split.leading
+            if let other = boundWindow(of: partner), other != window { try? await engine.focus(other) }
+        }
+        try? await engine.focus(front)
     }
 
     /// A panel shows only while its group is in use (the same rule as the group's bar), inside the

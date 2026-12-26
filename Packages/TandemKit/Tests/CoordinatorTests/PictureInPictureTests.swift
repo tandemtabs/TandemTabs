@@ -162,6 +162,31 @@ final class FakePictureInPicture: PictureInPictureHosting {
         #expect(h.coordinator.focusedWindow == W.terminal)
     }
 
+    /// PiP of a third, hidden tab while two tabs are side by side (Claude via MCP, 2026-12-26):
+    /// the brought-back window must not stay on top of either pane.
+    @Test func bringingBackAWindowForPictureInPictureKeepsBothSplitPanesOnTop() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let (groupID, pip, terminal, chrome) = try await setUp(h)
+        _ = try #require(await h.coordinator.addWindow(W.vsCode, to: groupID))
+        let code = try #require(h.coordinator.group(groupID)?.tabs.last?.id)
+        await h.coordinator.setMinimizesInactiveTabs(groupID, true)
+        await h.coordinator.selectTab(chrome)
+        await h.coordinator.showSideBySide(code, with: chrome)
+        try await settle()
+        #expect(h.coordinator.isOffScreen(W.terminal)) // hidden (⌘H) or minimized
+        await h.engine.resetCalls()
+        await h.coordinator.togglePictureInPicture(terminal)
+        #expect(pip.open[W.terminal] != nil)
+        let focuses = await h.engine.calls.compactMap { call -> WindowIdentifier? in
+            if case let .focus(id) = call { return id } else { return nil }
+        }
+        #expect(Array(focuses.suffix(2)) == [W.chromeDocs, W.vsCode])
+        try await settle()
+        // Refocusing the panes must not hide the window again: a hidden app draws nothing.
+        #expect(!h.coordinator.isOffScreen(W.terminal))
+    }
+
     @Test func missingScreenRecordingPermissionIsExplained() async throws {
         let h = Harness()
         defer { h.cleanUp() }
