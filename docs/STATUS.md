@@ -319,3 +319,7 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - PiP windows are never minimized. A tab badge shows which tabs are in PiP.
 - Screen Recording is asked on first use. If denied, a notice explains where to allow it.
 - Tests: unit 356/356 ×3. New: PictureInPictureTests (9) with a fake host. The hotkey count is now 17.
+- Verified on the real app (screenshot):
+  - `windows.pip` on a covered Chrome background tab opened a live panel in the bottom-right corner, and the tab shows the PiP badge.
+  - macOS 15 immediately showed its "requesting to bypass the system private window picker" alert, on top of the Screen Recording grant. This is the re-confirmation the ADR expected, on first use as well as monthly. If it proves annoying, the fallback is `SCContentSharingPicker`.
+- Found: macOS "Quit & Reopen" launched a stale TandemTabs build from an old agent worktree (same bundle id). Unregistered the 3 worktree copies from LaunchServices (`lsregister -u`).
