@@ -189,6 +189,11 @@ func run() async {
             window.miniaturize(nil)
             print("minimized")
         }
+        if args.contains("--hide") {
+            try? await Task.sleep(for: .seconds(1))
+            NSApp.hide(nil)
+            print("hidden: \(NSRunningApplication.current.isHidden)")
+        }
         try? await Task.sleep(for: .seconds(option("--seconds", 120)))
         exit(0)
     }

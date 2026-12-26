@@ -132,3 +132,8 @@ Findings:
 
 Decision input for ADR-0017: build it. Default to 5 fps, rising to 15 fps on hover. Keep 30 fps as
 an option for video-like sources.
+
+## Hidden apps (2026-12-26)
+- `MirrorSpike ticker --hide` hides the ticker's app, then `mirror` captures its window at 15 fps for 8 s. Result: 0 complete frames (same as a minimized window).
+- So a PiP source window must stay visible: its app can't be hidden and the window can't be minimized. It stays in Mission Control.
+- The owner chose to keep the current behavior: no minimizing to clean up Mission Control. Other windows of the app in use, and the PiP source's app, stay visible there. There is no public way to minimize without the animation.

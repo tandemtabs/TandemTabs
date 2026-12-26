@@ -360,3 +360,7 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - Also: a second open of the same window while the first is still starting is ignored, so it can't leave an orphaned panel. Hiding and showing a panel now queues capture stop/start instead of overlapping them. Capture stops are logged with NSLog ("TandemTabs PiP: …").
 - Verified on the real app: reproduced first (a synthetic click on the close button left the panel and the coordinator had no PiP). After the fix, the owner opened and closed the panel twice and it went away each time.
 - Tests: unit 365/365. Not unit-tested: MirrorSession needs a live SCWindow.
+
+## 2026-12-26: research: PiP source of a hidden app gets no frames
+- Spike: a hidden app's window delivers 0 frames to ScreenCaptureKit (`MirrorSpike ticker --hide`). A PiP source must stay visible, so it stays in Mission Control. Details in docs/research/pip-whole-window.md.
+- Owner decision: keep "one window per group" as it is (hide apps, never minimize). No code change.
