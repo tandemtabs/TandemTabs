@@ -8,6 +8,8 @@ Release steps: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
 
 - Tab groups for windows from any app: one tab bar per group, pinned above it. Every window in a group shares one frame, so moving or resizing one moves them all. Selecting a tab brings its window forward.
@@ -30,6 +32,5 @@ Release steps: [docs/RELEASING.md](docs/RELEASING.md).
 - Dragging a group across displays follows the mouse without pushing back.
 - No false "not responding" warnings for apps that are only briefly busy.
 
-## [0.1.0] - In development
-
-[Unreleased]: https://github.com/tandemtabs/TandemTabs/commits/main
+[Unreleased]: https://github.com/tandemtabs/TandemTabs/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tandemtabs/TandemTabs/releases/tag/v0.1.0
