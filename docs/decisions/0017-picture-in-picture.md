@@ -23,19 +23,25 @@ a chat or a call in view while working in another tab or app.
   - It runs at 5 fps by default and 15 fps while the pointer is over the panel.
   - Capture is at the panel's pixel size, without the cursor or the window shadow. Frames go to an
     `AVSampleBufferDisplayLayer` renderer with no CPU copy.
-- **Panel.**
-  - A non-activating, borderless panel at `.floating`, on all Spaces and next to full screen apps
-    (`.canJoinAllSpaces`, `.fullScreenAuxiliary`). The owner verified this in the spike.
-  - Placement: bottom-right of the source's screen, 28 % of the screen width (240–480 pt), with
-    the source's aspect ratio. More panels stack upwards.
-  - Drag moves it and snaps near screen edges. Edge resize keeps the aspect ratio, and the capture
-    resolution follows.
+- **Panel (revised the same day, owner: "visible only inside my group, not on top of other windows
+  and other groups").**
+  - A panel belongs to its group. It shows only while that group is in use (the bar's rule,
+    ADR-0005), inside the group's content area, and hides at once when the focus moves to another
+    app or group. Only grouped windows can go into PiP.
+  - A non-activating, borderless panel (`.transient`). It does not join other Spaces.
+  - Placement: the group's bottom-right corner, 28 % of the group's width (200–480 pt), with the
+    source's aspect ratio. More panels stack upwards. It keeps its spot relative to the group when
+    the group moves or resizes, and is never larger than 90 % of it.
+  - Drag moves it inside the group and snaps near the group's edges.
+  - Resizing works from any edge or corner, with resize cursors. It keeps the aspect ratio and the
+    opposite edges in place, and the capture resolution follows.
   - Click brings the real window forward: its tab is selected if it is grouped. A close button
     appears on hover.
 - **Lifecycle.**
   - The panel hides and its capture stops while its window is the focused one. It comes back when
     the focus moves away.
-  - It closes when the window closes or capture stops.
+  - It closes when the window closes, its tab leaves the group (remove, detach, ungroup), or
+    capture stops.
   - On quit, all panels close; they are not restored after a relaunch.
 - **Minimizing.**
   - PiP windows are exempt from every minimize path: the ADR-0004 fallback, per-group "Minimize

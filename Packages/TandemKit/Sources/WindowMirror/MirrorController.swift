@@ -6,7 +6,7 @@ import ScreenCaptureKit
 import TandemCore
 
 /// Picture in picture of whole windows (ADR-0017): a live ScreenCaptureKit mirror of one window in
-/// a small floating panel, on every Space and next to full screen apps. The only module that
+/// a small panel inside its group's area, shown only while the group is in use. The only module that
 /// imports ScreenCaptureKit. Frames go straight from the capture to an
 /// `AVSampleBufferDisplayLayer` (IOSurface, no CPU copy); nothing is recorded or saved.
 ///
@@ -20,7 +20,7 @@ public final class MirrorController: PictureInPictureHosting {
 
     public init() {}
 
-    public func open(_ window: WindowIdentifier, sourceFrame: CGRect) async throws(PictureInPictureError) {
+    public func open(_ window: WindowIdentifier, sourceFrame: CGRect, container: CGRect) async throws(PictureInPictureError) {
         if sessions[window] != nil { return }
         guard let number = window.cgWindowID else { throw .windowUnavailable }
         guard CGPreflightScreenCaptureAccess() else {
@@ -38,7 +38,8 @@ public final class MirrorController: PictureInPictureHosting {
             let code = (error as NSError).code
             throw code == SCStreamError.userDeclined.rawValue ? .permissionDenied : .failed(error.localizedDescription)
         }
-        let session = MirrorSession(window: window, source: scWindow, sourceFrame: sourceFrame, stackIndex: sessions.count)
+        let session = MirrorSession(window: window, source: scWindow, sourceFrame: sourceFrame,
+                                    container: MirrorSession.appKitRect(container), stackIndex: sessions.count)
         session.onActivate = { [weak self] in self?.onActivate(window) }
         session.onClose = { [weak self, weak session] in
             guard let self, self.sessions.removeValue(forKey: window) != nil else { return }
@@ -61,6 +62,10 @@ public final class MirrorController: PictureInPictureHosting {
     public func setVisible(_ visible: Bool, for window: WindowIdentifier) {
         sessions[window]?.setVisible(visible)
     }
+
+    public func place(_ window: WindowIdentifier, in container: CGRect) {
+        sessions[window]?.place(in: MirrorSession.appKitRect(container))
+    }
 }
 
 // MARK: - Session
@@ -79,13 +84,19 @@ final class MirrorSession: NSObject, NSWindowDelegate {
     private let output: FrameOutput
     private var stream: SCStream?
     private var capturing = false
-    private var visible = true
     private var fps = MirrorSession.baseFPS
+    /// The group's content area (AppKit coordinates). The panel always stays inside it.
+    private var container: NSRect
+    /// Distance of the panel from the container's right and bottom edges; kept when the group moves.
+    private var anchor: CGPoint
+    static let inset: CGFloat = 16
 
-    init(window: WindowIdentifier, source: SCWindow, sourceFrame: CGRect, stackIndex: Int) {
+    init(window: WindowIdentifier, source: SCWindow, sourceFrame: CGRect, container: NSRect, stackIndex: Int) {
         self.window = window
         self.source = source
-        let size = Self.initialSize(for: sourceFrame)
+        self.container = container
+        let size = Self.initialSize(for: sourceFrame, container: container)
+        anchor = CGPoint(x: Self.inset, y: Self.inset + CGFloat(stackIndex) * (size.height + 10))
         panel = MirrorPanel(size: size)
         view = MirrorView(frame: NSRect(origin: .zero, size: size))
         output = FrameOutput(layer: view.display)
@@ -96,8 +107,14 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         view.onClick = { [weak self] in self?.onActivate() }
         view.onCloseButton = { [weak self] in self?.onClose() }
         view.onHover = { [weak self] hovering in self?.setFPS(hovering ? Self.hoverFPS : Self.baseFPS) }
+        view.onDragEnded = { [weak self] in self?.snapInsideContainer() }
+        view.onResizeEnded = { [weak self] in self?.resizeEnded() }
+        view.maximumSize = { [weak self] in
+            guard let self else { return CGSize(width: 10_000, height: 10_000) }
+            return CGSize(width: self.container.width * 0.9, height: self.container.height * 0.9)
+        }
         output.onStop = { [weak self] in self?.onClose() }
-        panel.setFrameOrigin(Self.initialOrigin(size: size, sourceFrame: sourceFrame, stackIndex: stackIndex))
+        place(in: container)
     }
 
     func start() async throws {
@@ -105,20 +122,54 @@ final class MirrorSession: NSObject, NSWindowDelegate {
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
         try await stream.startCapture()
         self.stream = stream
-        capturing = true
-        panel.orderFrontRegardless()
+        capturing = true // the coordinator shows or hides it right after
     }
 
     func setVisible(_ visible: Bool) {
-        guard visible != self.visible else { return }
-        self.visible = visible
         if visible {
-            panel.orderFrontRegardless()
+            if !panel.isVisible { panel.orderFrontRegardless() }
             resumeCapture()
         } else {
-            panel.orderOut(nil)
+            if panel.isVisible { panel.orderOut(nil) }
             pauseCapture()
         }
+    }
+
+    /// Re-places the panel at its anchor inside the (moved or resized) group area.
+    func place(in container: NSRect) {
+        self.container = container
+        var frame = panel.frame
+        // Never larger than 90 % of the group area (keeps the aspect ratio).
+        let maxWidth = container.width * 0.9, maxHeight = container.height * 0.9
+        let shrink = min(1, maxWidth / max(frame.width, 1), maxHeight / max(frame.height, 1))
+        if shrink < 1 { frame.size = CGSize(width: (frame.width * shrink).rounded(), height: (frame.height * shrink).rounded()) }
+        frame.origin = NSPoint(x: container.maxX - frame.width - anchor.x, y: container.minY + anchor.y)
+        frame = clamped(frame)
+        if frame != panel.frame { panel.setFrame(frame, display: true) }
+    }
+
+    /// After a drag: snaps to the group's edges when near one, stays inside, remembers the spot.
+    private func snapInsideContainer() {
+        let reach: CGFloat = 60, inset = Self.inset
+        var frame = panel.frame
+        if frame.minX - container.minX < reach { frame.origin.x = container.minX + inset }
+        if container.maxX - frame.maxX < reach { frame.origin.x = container.maxX - frame.width - inset }
+        if frame.minY - container.minY < reach { frame.origin.y = container.minY + inset }
+        if container.maxY - frame.maxY < reach { frame.origin.y = container.maxY - frame.height - inset }
+        frame = clamped(frame)
+        panel.setFrame(frame, display: true, animate: true)
+        rememberAnchor()
+    }
+
+    private func rememberAnchor() {
+        anchor = CGPoint(x: container.maxX - panel.frame.maxX, y: panel.frame.minY - container.minY)
+    }
+
+    private func clamped(_ frame: NSRect) -> NSRect {
+        var frame = frame
+        frame.origin.x = min(max(frame.minX, container.minX), container.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, container.minY), container.maxY - frame.height)
+        return frame
     }
 
     func tearDown() {
@@ -170,35 +221,28 @@ final class MirrorSession: NSObject, NSWindowDelegate {
     }
 
     // NSWindowDelegate: the capture resolution follows the panel size.
-    func windowDidEndLiveResize(_ notification: Notification) { updateConfiguration() }
+    func windowDidEndLiveResize(_ notification: Notification) { resizeEnded() }
+
+    private func resizeEnded() {
+        panel.setFrame(clamped(panel.frame), display: true)
+        rememberAnchor()
+        updateConfiguration() // capture at the new pixel size
+    }
     func windowDidChangeBackingProperties(_ notification: Notification) { updateConfiguration() }
 
     // MARK: Placement
 
-    /// 28 % of the screen width (240–480 pt), with the source's aspect ratio.
-    static func initialSize(for sourceFrame: CGRect) -> CGSize {
-        let screenWidth = (screen(for: sourceFrame) ?? NSScreen.main)?.visibleFrame.width ?? 1440
-        let width = min(max(screenWidth * 0.28, 240), 480).rounded()
+    /// 28 % of the group's width (200–480 pt), with the source's aspect ratio.
+    static func initialSize(for sourceFrame: CGRect, container: NSRect) -> CGSize {
+        let width = min(max(container.width * 0.28, 200), 480).rounded()
         let aspect = sourceFrame.width > 0 ? sourceFrame.height / sourceFrame.width : 0.625
-        return CGSize(width: width, height: max((width * min(max(aspect, 0.3), 2)).rounded(), 120))
+        return CGSize(width: width, height: max((width * min(max(aspect, 0.3), 2)).rounded(), 112))
     }
 
-    /// Bottom-right of the source's screen, stacked upwards for more panels.
-    static func initialOrigin(size: CGSize, sourceFrame: CGRect, stackIndex: Int) -> NSPoint {
-        let visible = (screen(for: sourceFrame) ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
-        let inset: CGFloat = 20
-        let y = visible.minY + inset + CGFloat(stackIndex) * (size.height + 12)
-        return NSPoint(x: visible.maxX - size.width - inset, y: min(y, visible.maxY - size.height - inset))
-    }
-
-    /// The screen of a frame in top-left (AX) coordinates.
-    static func screen(for frame: CGRect) -> NSScreen? {
-        guard let primary = NSScreen.screens.first else { return nil }
-        let flipped = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
-        return NSScreen.screens.max { a, b in
-            a.frame.intersection(flipped).width * a.frame.intersection(flipped).height
-                < b.frame.intersection(flipped).width * b.frame.intersection(flipped).height
-        }
+    /// Top-left (AX) coordinates → AppKit coordinates (origin at the primary screen's bottom-left).
+    static func appKitRect(_ rect: CGRect) -> NSRect {
+        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
+        return NSRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
     }
 }
 
@@ -235,7 +279,8 @@ final class MirrorPanel: NSPanel {
         super.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless, .resizable],
                    backing: .buffered, defer: false)
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        // Lives with its group: shown only while the group is in use, so it never joins other Spaces.
+        collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         hasShadow = true
@@ -256,10 +301,23 @@ final class MirrorView: NSView {
     var onClick: () -> Void = {}
     var onCloseButton: () -> Void = {}
     var onHover: (Bool) -> Void = { _ in }
+    var onDragEnded: () -> Void = {}
+    var onResizeEnded: () -> Void = {}
+    var maximumSize: () -> CGSize = { CGSize(width: 10_000, height: 10_000) }
+    static let minimumWidth: CGFloat = 160
+    /// How close to an edge (pt) a press resizes instead of moving.
+    static let edgeReach: CGFloat = 10
     private let closeButton = NSButton()
     private var dragStart: NSPoint?
     private var originAtDragStart: NSPoint = .zero
+    private var frameAtDragStart: NSRect = .zero
+    private var resizeEdges: Edges = []
     private var dragged = false
+
+    struct Edges: OptionSet {
+        let rawValue: Int
+        static let left = Edges(rawValue: 1), right = Edges(rawValue: 2), top = Edges(rawValue: 4), bottom = Edges(rawValue: 8)
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -311,36 +369,97 @@ final class MirrorView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    private func edges(at point: NSPoint) -> Edges {
+        var result: Edges = []
+        let reach = Self.edgeReach
+        if point.x < reach { result.insert(.left) }
+        if point.x > bounds.width - reach { result.insert(.right) }
+        if point.y < reach { result.insert(.bottom) }
+        if point.y > bounds.height - reach { result.insert(.top) }
+        return result
+    }
+
+    override func resetCursorRects() {
+        let reach = Self.edgeReach, w = bounds.width, h = bounds.height
+        addCursorRect(NSRect(x: 0, y: reach, width: reach, height: h - 2 * reach), cursor: .resizeLeftRight)
+        addCursorRect(NSRect(x: w - reach, y: reach, width: reach, height: h - 2 * reach), cursor: .resizeLeftRight)
+        addCursorRect(NSRect(x: reach, y: 0, width: w - 2 * reach, height: reach), cursor: .resizeUpDown)
+        addCursorRect(NSRect(x: reach, y: h - reach, width: w - 2 * reach, height: reach), cursor: .resizeUpDown)
+        let corners: [(NSPoint, String)] = [
+            (NSPoint(x: 0, y: 0), "bottomLeft"), (NSPoint(x: w - reach, y: 0), "bottomRight"),
+            (NSPoint(x: 0, y: h - reach), "topLeft"), (NSPoint(x: w - reach, y: h - reach), "topRight"),
+        ]
+        for (origin, name) in corners {
+            addCursorRect(NSRect(origin: origin, size: NSSize(width: reach, height: reach)), cursor: Self.cornerCursor(name))
+        }
+    }
+
+    private static func cornerCursor(_ name: String) -> NSCursor {
+        if #available(macOS 15.0, *) {
+            let position: NSCursor.FrameResizePosition = switch name {
+            case "bottomLeft": .bottomLeft
+            case "bottomRight": .bottomRight
+            case "topLeft": .topLeft
+            default: .topRight
+            }
+            return .frameResize(position: position, directions: .all)
+        }
+        return .crosshair
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        window?.invalidateCursorRects(for: self)
+    }
+
     override func mouseDown(with event: NSEvent) {
         dragStart = NSEvent.mouseLocation
         originAtDragStart = window?.frame.origin ?? .zero
+        frameAtDragStart = window?.frame ?? .zero
+        resizeEdges = edges(at: convert(event.locationInWindow, from: nil))
         dragged = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart, let window else { return }
         let now = NSEvent.mouseLocation
-        if hypot(now.x - start.x, now.y - start.y) > 3 { dragged = true }
+        let dx = now.x - start.x, dy = now.y - start.y
+        if hypot(dx, dy) > 3 { dragged = true }
         guard dragged else { return }
-        window.setFrameOrigin(NSPoint(x: originAtDragStart.x + now.x - start.x, y: originAtDragStart.y + now.y - start.y))
+        if resizeEdges.isEmpty {
+            window.setFrameOrigin(NSPoint(x: originAtDragStart.x + dx, y: originAtDragStart.y + dy))
+        } else {
+            window.setFrame(resizedFrame(dx: dx, dy: dy), display: true)
+        }
+    }
+
+    /// The panel resized from the grabbed edge or corner, keeping the source's aspect ratio and
+    /// the opposite edges in place.
+    private func resizedFrame(dx: CGFloat, dy: CGFloat) -> NSRect {
+        let start = frameAtDragStart
+        let aspect = start.height / max(start.width, 1)
+        var width = start.width
+        if resizeEdges.contains(.left) { width = start.width - dx }
+        if resizeEdges.contains(.right) { width = start.width + dx }
+        var heightWidth = width
+        if resizeEdges.contains(.top) { heightWidth = (start.height + dy) / aspect }
+        if resizeEdges.contains(.bottom) { heightWidth = (start.height - dy) / aspect }
+        if resizeEdges.isDisjoint(with: [.left, .right]) {
+            width = heightWidth
+        } else if !resizeEdges.isDisjoint(with: [.top, .bottom]) {
+            width = abs(heightWidth - start.width) > abs(width - start.width) ? heightWidth : width
+        }
+        let maximum = maximumSize()
+        width = min(max(width, Self.minimumWidth), maximum.width, maximum.height / aspect).rounded()
+        let height = (width * aspect).rounded()
+        let x = resizeEdges.contains(.left) ? start.maxX - width : start.minX
+        let y = resizeEdges.contains(.bottom) ? start.maxY - height : start.minY
+        return NSRect(x: x, y: y, width: width, height: height)
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { dragStart = nil }
-        if dragged { snapToEdges() } else { onClick() }
-    }
-
-    /// Released near a screen edge: snaps to a 20 pt inset, like system picture in picture.
-    private func snapToEdges() {
-        guard let window, let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
-        let inset: CGFloat = 20, reach: CGFloat = 60
-        var frame = window.frame
-        if frame.minX - visible.minX < reach { frame.origin.x = visible.minX + inset }
-        if visible.maxX - frame.maxX < reach { frame.origin.x = visible.maxX - frame.width - inset }
-        if frame.minY - visible.minY < reach { frame.origin.y = visible.minY + inset }
-        if visible.maxY - frame.maxY < reach { frame.origin.y = visible.maxY - frame.height - inset }
-        frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
-        frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
-        window.setFrame(frame, display: true, animate: true)
+        defer { dragStart = nil; resizeEdges = [] }
+        guard dragged else { onClick(); return }
+        if resizeEdges.isEmpty { onDragEnded() } else { onResizeEnded() }
     }
 }

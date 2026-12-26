@@ -360,6 +360,7 @@ extension GroupCoordinator {
         guard let group = workspace.group(withID: groupID), let bar = bars[groupID],
               shouldShowBar(for: group), let content = group.contentFrame else { return }
         bar.show(aboveContentFrame: content)
+        refreshPictureInPicture() // panels follow the group (ADR-0017)
     }
 
     /// ADR-0005: shown only while a member of the group is the focused window, and never over a

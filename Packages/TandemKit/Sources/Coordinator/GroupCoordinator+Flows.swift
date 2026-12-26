@@ -361,6 +361,8 @@ extension GroupCoordinator {
 
     /// Drops all runtime state for a tab that left the workspace.
     func forgetTab(_ tabID: GroupTab.ID) {
+        // A tab leaving its group takes its picture-in-picture panel with it (ADR-0017).
+        if let window = boundWindow(of: tabID), pipWindows.remove(window) != nil { pictureInPicture?.close(window) }
         bindings[tabID] = nil
         closeRequested.remove(tabID)
     }

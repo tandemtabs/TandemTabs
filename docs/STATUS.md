@@ -323,3 +323,8 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
   - `windows.pip` on a covered Chrome background tab opened a live panel in the bottom-right corner, and the tab shows the PiP badge.
   - macOS 15 immediately showed its "requesting to bypass the system private window picker" alert, on top of the Screen Recording grant. This is the re-confirmation the ADR expected, on first use as well as monthly. If it proves annoying, the fallback is `SCContentSharingPicker`.
 - Found: macOS "Quit & Reopen" launched a stale TandemTabs build from an old agent worktree (same bundle id). Unregistered the 3 worktree copies from LaunchServices (`lsregister -u`).
+
+## 2026-12-26: fix: PiP panels live inside their group (owner request)
+- A panel shows only while its group is in use (same rule as the bar), inside the group's area, and never over other apps or groups. It keeps its spot when the group moves, and is capped at 90 % of the group. Only grouped windows can go into PiP. Removing, detaching or ungrouping the tab closes its panel.
+- Resizable from every edge and corner (resize cursors). The aspect ratio is kept, the capture resolution follows, and the panel stays inside the group. Dragging snaps to the group's edges.
+- Tests: unit 360/360 ×3. New: panelShowsOnlyWhileItsGroupIsInUse, panelStaysInsideTheGroupWhenItMoves, onlyGroupedWindowsGoIntoPictureInPicture, detachingTheTabClosesItsPanel. Checked on the real app with a screenshot: the panel sits in the group's bottom-right corner.

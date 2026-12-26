@@ -19,10 +19,13 @@ public protocol PictureInPictureHosting: AnyObject {
     var onActivate: @MainActor (WindowIdentifier) -> Void { get set }
     /// The panel closed on its own (close button, capture ended).
     var onClosed: @MainActor (WindowIdentifier) -> Void { get set }
-    /// Opens a panel for the window. `sourceFrame` gives the aspect ratio and the screen.
-    func open(_ window: WindowIdentifier, sourceFrame: CGRect) async throws(PictureInPictureError)
+    /// Opens a panel for the window, inside `container` (the group's content frame, top-left
+    /// coordinates). `sourceFrame` gives the aspect ratio. The panel starts hidden.
+    func open(_ window: WindowIdentifier, sourceFrame: CGRect, container: CGRect) async throws(PictureInPictureError)
     func close(_ window: WindowIdentifier)
-    /// Hidden panels stop capturing (the real window is in front, so the mirror is not needed).
+    /// Keeps the panel inside the group's area when the group moves or resizes.
+    func place(_ window: WindowIdentifier, in container: CGRect)
+    /// Hidden panels stop capturing. A panel is visible only while its group is in use.
     func setVisible(_ visible: Bool, for window: WindowIdentifier)
 }
 
@@ -54,6 +57,11 @@ extension GroupCoordinator {
             post(.warning, "Picture in picture is not available in this build.")
             return false
         }
+        // Picture in picture belongs to a group: it shows only while that group is in use.
+        guard let tabID = tabID(boundTo: window), let group = workspace.group(containing: tabID), let container = group.contentFrame else {
+            post(.info, "Add the window to a group to show it in picture in picture. The picture shows while you work in that group.")
+            return false
+        }
         guard let descriptor = windows[window] else {
             post(.warning, "The window is gone, so it can't be shown in picture in picture.")
             return false
@@ -69,7 +77,7 @@ extension GroupCoordinator {
             if let front = focusedWindow, front != window { try? await engine.focus(front) }
         }
         do throws(PictureInPictureError) {
-            try await host.open(window, sourceFrame: descriptor.frame)
+            try await host.open(window, sourceFrame: descriptor.frame, container: container)
         } catch {
             switch error {
             case .permissionDenied:
@@ -87,11 +95,18 @@ extension GroupCoordinator {
         return true
     }
 
-    /// A panel is hidden while its real window is the focused one, and shown again after.
+    /// A panel shows only while its group is in use (the same rule as the group's bar), inside the
+    /// group's area, and never while its own window is the one in front.
     func refreshPictureInPicture() {
-        guard let host = pictureInPicture else { return }
+        guard let host = pictureInPicture, !pipWindows.isEmpty else { return }
         for window in pipWindows {
-            host.setVisible(window != focusedWindow, for: window)
+            guard let tabID = tabID(boundTo: window), let group = workspace.group(containing: tabID) else {
+                host.setVisible(false, for: window)
+                continue
+            }
+            if let content = group.contentFrame { host.place(window, in: content) }
+            let shown = shouldShowBar(for: group) && window != focusedWindow && !isSplitPane(window)
+            host.setVisible(shown, for: window)
         }
     }
 

@@ -15,12 +15,15 @@ final class FakePictureInPicture: PictureInPictureHosting {
     var failWith: PictureInPictureError?
     private(set) var open: [WindowIdentifier: CGRect] = [:]
     private(set) var visible: [WindowIdentifier: Bool] = [:]
+    private(set) var containers: [WindowIdentifier: CGRect] = [:]
 
-    func open(_ window: WindowIdentifier, sourceFrame: CGRect) async throws(PictureInPictureError) {
+    func open(_ window: WindowIdentifier, sourceFrame: CGRect, container: CGRect) async throws(PictureInPictureError) {
         if let failWith { throw failWith }
         open[window] = sourceFrame
-        visible[window] = true
+        containers[window] = container
+        visible[window] = false
     }
+    func place(_ window: WindowIdentifier, in container: CGRect) { if open[window] != nil { containers[window] = container } }
     func close(_ window: WindowIdentifier) { open[window] = nil; visible[window] = nil }
     func setVisible(_ visible: Bool, for window: WindowIdentifier) { if open[window] != nil { self.visible[window] = visible } }
     /// The user clicks the close button on the panel.
@@ -52,6 +55,49 @@ final class FakePictureInPicture: PictureInPictureHosting {
         await h.coordinator.togglePictureInPicture(chrome)
         #expect(pip.open[W.chromeDocs] == nil)
         #expect(h.coordinator.statuses(for: group)[chrome] == nil)
+    }
+
+    @Test func panelShowsOnlyWhileItsGroupIsInUse() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let (_, pip, _, chrome) = try await setUp(h)
+        await h.coordinator.togglePictureInPicture(chrome)
+        #expect(pip.visible[W.chromeDocs] == true)
+        await h.engine.simulateFocus(W.finder) // another app, not in the group
+        try await eventually { pip.visible[W.chromeDocs] == false }
+        await h.engine.simulateFocus(W.terminal) // back in the group
+        try await eventually { pip.visible[W.chromeDocs] == true }
+    }
+
+    @Test func panelStaysInsideTheGroupWhenItMoves() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let (groupID, pip, _, chrome) = try await setUp(h)
+        await h.coordinator.togglePictureInPicture(chrome)
+        #expect(pip.containers[W.chromeDocs] == Harness.content)
+        let moved = Harness.content.offsetBy(dx: -60, dy: 20)
+        h.coordinator.setGroupContentFrame(groupID, to: moved)
+        await h.coordinator.waitForFrameSync()
+        #expect(pip.containers[W.chromeDocs] == h.coordinator.group(groupID)?.contentFrame)
+    }
+
+    @Test func onlyGroupedWindowsGoIntoPictureInPicture() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let (_, pip, _, _) = try await setUp(h)
+        _ = await h.coordinator.setPictureInPicture(true, for: W.finder)
+        #expect(pip.open[W.finder] == nil)
+        #expect(h.coordinator.notices.last?.message.contains("group") == true)
+    }
+
+    @Test func detachingTheTabClosesItsPanel() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        let (_, pip, _, chrome) = try await setUp(h)
+        await h.coordinator.togglePictureInPicture(chrome)
+        await h.coordinator.detachTab(chrome, at: nil)
+        #expect(pip.open[W.chromeDocs] == nil)
+        #expect(!h.coordinator.isInPictureInPicture(W.chromeDocs))
     }
 
     @Test func panelHidesWhileItsWindowIsFocused() async throws {
