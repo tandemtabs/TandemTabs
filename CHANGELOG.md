@@ -10,16 +10,26 @@ Release steps: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 
-- CI workflow: TandemKit unit tests and an unsigned Release app build on every push and pull request.
-- Release pipeline: `v*.*.*` tags build a DMG (Developer ID signed and notarized once secrets are configured) and publish a GitHub Release.
-- `scripts/build-release.sh`, `scripts/package-dmg.sh` and `scripts/bump-version.sh`.
-- Contributor docs: CONTRIBUTING, Code of Conduct, Security policy, releasing guide.
+- Tab groups for windows from any app: one tab bar per group, pinned above it. Every window in a group shares one frame, so moving or resizing one moves them all. Selecting a tab brings its window forward.
+- Drag tabs to reorder them, or drag one out of the bar to take it out of the group. Right-click a tab for more actions.
+- Side by side: show two tabs of a group at once (⌃⌥S, the tab menu or the menu bar). Resizing a pane moves the divider.
+- Picture in picture for whole windows (⌃⌥P): a live view of a window in a small panel inside its group, shown while you work in another tab. Click it to go there; resize it from any edge. Uses Screen Recording; nothing is recorded or saved.
+- Fill Screen (⌃⌥F). The green full-screen button on a grouped window fills the screen with the group instead of leaving it.
+- One window per group in Mission Control (on by default): apps whose windows are all background tabs are hidden, so Mission Control shows the window you're using.
+- Groups are saved and restored after quitting, logging out or restarting, including windows that look identical.
+- Quitting an app or closing a window removes its tab right away, and the tab bar hands over to the next tab without blinking.
+- Keyboard shortcuts: ⌃⌥T new group, ⌃⌥A add window, ⌃⌥←/→ previous/next tab, ⌃⌥1–9 go to a tab, ⌃⌥B move focus to the tab bar (arrows, Return, Delete, Esc).
+- Settings: tab bar size, tab width, accent color and tinting, full-screen behavior, background tabs, automation.
+- Automation (off by default): a local control socket, the `tandemctl` command-line tool and the `tandemtabs-mcp` MCP server, so scripts and AI assistants such as Claude can list windows and create, split, move and switch groups.
+- Optional diagnostics recording for bug reports (local only, never window titles).
+- VoiceOver labels and actions for every tab.
+- App icon.
+
+### Fixed
+
+- Dragging a group across displays follows the mouse without pushing back.
+- No false "not responding" warnings for apps that are only briefly busy.
 
 ## [0.1.0] - In development
-
-### Added
-
-- Project skeleton: menu-bar app target (XcodeGen) and the `TandemKit` Swift package.
-- Architecture decisions: coordinated windows (ADR-0001), `_AXUIElementGetWindow` bridge (ADR-0002), distribution and license (ADR-0003).
 
 [Unreleased]: https://github.com/tandemtabs/TandemTabs/commits/main
