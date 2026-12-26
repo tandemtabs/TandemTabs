@@ -71,8 +71,8 @@ extension GroupCoordinator {
             return false
         }
         // A minimized window draws nothing, so the panel would stay empty (spike, 2026-12-26).
-        if descriptor.isMinimized {
-            guard await restoreFromMinimized(window) else { return false }
+        if isOffScreen(window) {
+            guard await bringBack(window) else { return false }
             autoMinimized.remove(window)
             if let front = focusedWindow, front != window { try? await engine.focus(front) }
         }

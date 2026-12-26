@@ -10,6 +10,8 @@ import TandemUI
 public struct CoordinatorEnvironment {
     /// Creates one group's tab bar.
     public var makeTabBar: @MainActor (WindowGroup) -> any TabBarHosting
+    /// Whether an app is hidden (⌘H), including by an earlier TandemTabs run.
+    public var isAppHidden: @MainActor (pid_t) -> Bool
     /// Orders a bar above the group's active window (ADR-0005).
     public var ordering: any TabBarOrdering
     /// The visible frame (global, top-left) of the screen containing a rect, used to clamp the
@@ -59,8 +61,10 @@ public struct CoordinatorEnvironment {
         barHeight: CGFloat = TabBarGeometry.barHeight,
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
         sessionID: String? = LoginSession.current(),
-        backgroundMinimizeDelay: Duration? = .seconds(300)
+        backgroundMinimizeDelay: Duration? = .seconds(300),
+        isAppHidden: @escaping @MainActor (pid_t) -> Bool = { NSRunningApplication(processIdentifier: $0)?.isHidden == true }
     ) {
+        self.isAppHidden = isAppHidden
         self.makeTabBar = makeTabBar
         self.ordering = ordering
         self.screenFrame = screenFrame
@@ -165,6 +169,8 @@ public final class GroupCoordinator {
     var previousActiveTabs: [WindowGroup.ID: GroupTab.ID] = [:]
     /// ADR-0017: windows shown in a picture-in-picture panel.
     var pipWindows: Set<WindowIdentifier> = []
+    /// Apps TandemTabs hid because all their windows were background tabs (no minimize animation).
+    var hiddenApps: Set<pid_t> = []
     /// "One window per group in Mission Control": background tabs are minimized as soon as they
     /// are left (ADR-0012 per group, now also app-wide; a group's own choice wins). Only
     /// minimized windows leave Mission Control (owner, 2026-12-26).

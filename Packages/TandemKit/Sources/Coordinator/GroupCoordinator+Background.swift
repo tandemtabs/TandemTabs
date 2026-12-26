@@ -48,7 +48,7 @@ extension GroupCoordinator {
               let window = windows[id], !window.isMinimized, !window.isFullscreen, !isSplitPane(id), !pipWindows.contains(id)
         else { return }
         autoMinimized.insert(id)
-        await minimizeForFallback(id)
+        await putInBackground(id)
         refreshBars()
     }
 }

@@ -185,9 +185,7 @@ extension GroupCoordinator {
         }
 
         beginSwitch(groupID)
-        if windows[window]?.isMinimized == true {
-            guard await restoreFromMinimized(window) else { endSwitch(groupID); return }
-        }
+        guard await bringBack(window) else { endSwitch(groupID); return }
         // ADR-0016: picking a pane only moves the focus; picking another tab ends side by side.
         let inSplit = group.split?.contains(tabID) == true
         if group.split != nil, !inSplit, let index = workspace.groups.firstIndex(where: { $0.id == groupID }) {
@@ -216,8 +214,9 @@ extension GroupCoordinator {
         noteActiveTabChange(in: groupID, from: group.activeTabID, to: tabID)
         try? workspace.selectTab(tabID)
         if let previousActive, previousActive != window, minimizesWhenInactive(previousActive) {
-            await minimizeForFallback(previousActive)
+            await putInBackground(previousActive)
         }
+        await tidyBackgroundTabs()
         persist()
         refreshBars()
         scheduleBarOrdering(for: groupID)
@@ -297,9 +296,9 @@ extension GroupCoordinator {
         for tab in group.tabs {
             guard let window = boundWindow(of: tab.id), window != active, windows[window] != nil, !isSplitPane(window), !pipWindows.contains(window) else { continue }
             if enabled {
-                if windows[window]?.isMinimized != true { await minimizeForFallback(window) }
-            } else if !minimizeFallback.contains(window), windows[window]?.isMinimized == true {
-                if await restoreFromMinimized(window) { restored = true }
+                if !isOffScreen(window) { await putInBackground(window) }
+            } else if !minimizeFallback.contains(window), isOffScreen(window) {
+                if await bringBack(window) { restored = true }
             }
         }
         // Restored windows come forward; put the selected tab back on top.
@@ -370,9 +369,7 @@ extension GroupCoordinator {
         // A window leaving a group is shown again, whether the fallback or the group's
         // "minimize background tabs" setting (ADR-0012) minimized it.
         minimizeFallback.remove(window)
-        if windows[window]?.isMinimized == true {
-            _ = await restoreFromMinimized(window)
-        }
+        _ = await bringBack(window)
         guard let frame, windows[window]?.isFullscreen != true, windows[window] != nil else { return }
         _ = await applyFrame(frame, to: window, action: "restore the window's original frame")
     }

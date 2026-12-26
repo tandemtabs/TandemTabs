@@ -25,8 +25,17 @@ private typealias W = FakeWindowEngine
         #expect(await isMinimized(h, W.chromeDocs))
         #expect(!(await isMinimized(h, W.terminal)))
         await h.coordinator.selectTab(tabs[1].id)
-        #expect(await isMinimized(h, W.terminal))
+        // Terminal's only window is a background tab: the app is hidden, no minimize animation.
+        #expect(await h.engine.hiddenPIDs.contains(W.terminal.pid))
+        #expect(!(await isMinimized(h, W.terminal)))
         #expect(!(await isMinimized(h, W.chromeDocs)))
+        // Back to Terminal: the app is shown again; Chrome has a window outside the group, so it
+        // can't be hidden and its tab is minimized instead.
+        await h.coordinator.selectTab(tabs[0].id)
+        #expect(!(await h.engine.hiddenPIDs.contains(W.terminal.pid)))
+        #expect(h.coordinator.focusedWindow == W.terminal)
+        #expect(await isMinimized(h, W.chromeDocs))
+        #expect(!(await h.engine.hiddenPIDs.contains(W.chromeDocs.pid)))
         // The bar shows the background tab as normal, not as "minimized".
         let group = try #require(h.coordinator.group(groupID))
         #expect(h.coordinator.statuses(for: group)[tabs[0].id] == nil)
@@ -46,7 +55,7 @@ private typealias W = FakeWindowEngine
         // Back to the app-wide choice: nothing stored for the group.
         await h.coordinator.setMinimizesInactiveTabs(groupID, true)
         #expect(h.coordinator.group(groupID)?.minimizesInactiveTabs == nil)
-        #expect(await isMinimized(h, W.chromeDocs))
+        #expect(await isMinimized(h, W.chromeDocs)) // Chrome has a window outside the group
     }
 
     @Test func turningTheSettingOnAppliesToExistingGroups() async throws {
@@ -60,5 +69,31 @@ private typealias W = FakeWindowEngine
         h.coordinator.minimizesBackgroundTabsByDefault = true
         try await eventually { await isMinimized(h, W.chromeDocs) }
         #expect(!(await isMinimized(h, W.terminal)))
+    }
+
+    @Test func turningTheSettingOffShowsHiddenAppsAgain() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        h.coordinator.minimizesBackgroundTabsByDefault = true
+        let groupID = try await h.startWithGroup(front: W.terminal)
+        _ = try #require(await h.coordinator.addWindow(W.chromeDocs, to: groupID))
+        let tabs = try #require(h.coordinator.group(groupID)?.tabs)
+        await h.coordinator.selectTab(tabs[1].id)
+        #expect(await h.engine.hiddenPIDs.contains(W.terminal.pid))
+        await h.coordinator.setMinimizesInactiveTabs(groupID, false)
+        #expect(!(await h.engine.hiddenPIDs.contains(W.terminal.pid)))
+    }
+
+    @Test func anAppIsNeverHiddenWhileItHasAWindowInUse() async throws {
+        let h = Harness()
+        defer { h.cleanUp() }
+        h.coordinator.minimizesBackgroundTabsByDefault = true
+        let groupID = try await h.startWithGroup(front: W.chromeDocs)
+        _ = try #require(await h.coordinator.addWindow(W.chromePR, to: groupID))
+        let tabs = try #require(h.coordinator.group(groupID)?.tabs)
+        await h.coordinator.selectTab(tabs[1].id)
+        #expect(!(await h.engine.hiddenPIDs.contains(W.chromeDocs.pid)))
+        #expect(await isMinimized(h, W.chromeDocs))
+        #expect(!(await isMinimized(h, W.chromePR)))
     }
 }

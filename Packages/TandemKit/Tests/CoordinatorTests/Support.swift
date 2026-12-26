@@ -147,7 +147,8 @@ final class Harness {
             barHideDelay: barHideDelay,
             isMouseButtonDown: { [weak self] in self?.mouseDown ?? false },
             saveDelay: .milliseconds(20),
-            backgroundMinimizeDelay: backgroundMinimizeDelay
+            backgroundMinimizeDelay: backgroundMinimizeDelay,
+            isAppHidden: { _ in false } // mock pids may belong to real processes
         )
         return GroupCoordinator(engine: engine, store: store, environment: environment)
     }

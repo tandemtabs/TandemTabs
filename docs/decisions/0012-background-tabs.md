@@ -48,3 +48,17 @@ opens. Only minimized windows leave it.
   the tab bar as a Mission Control card. A floating panel is either hidden there (`.transient`)
   or painted over the overview (`.stationary`), which the owner's screen check showed looks
   broken.
+
+## Amendment 2 (2026-12-26): hide instead of minimize where possible
+Owner: "can we hide them without minimize?" Public APIs can't hide one window; they can hide a
+whole app (⌘H). That is instant, adds nothing to the Dock, and keeps the app out of Mission Control.
+- A background tab is put away by hiding its app when every window TandemTabs sees for that app
+  is a background tab: grouped, not selected, not focused, not a split pane, not in picture in
+  picture. Otherwise the window is minimized, for example a second VS Code window while another
+  one is in use.
+- Showing a tab unhides its app first. Unhiding shows all of the app's windows, so after each
+  switch the group's other background tabs are put away again (`tidyBackgroundTabs`).
+- An app the user unhides (⌘-Tab, the Dock) is no longer tracked as hidden once it is focused.
+  Apps hidden by an earlier run are detected with `NSRunningApplication.isHidden`.
+- Engine: the `.hideApp` strategy no longer refuses apps with several windows. The caller
+  guarantees that nothing in use gets hidden. Only the `TandemCore` doc comment changed.

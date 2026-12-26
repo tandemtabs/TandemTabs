@@ -44,7 +44,8 @@ private func makeHandler() async -> (ControlHandler, GroupCoordinator, FakeWindo
         isMouseButtonDown: { false },
         saveDelay: .milliseconds(20),
         sessionID: nil,
-        backgroundMinimizeDelay: nil
+        backgroundMinimizeDelay: nil,
+        isAppHidden: { _ in false }
     )
     let coordinator = GroupCoordinator(engine: engine, store: nil, environment: environment)
     await coordinator.start()

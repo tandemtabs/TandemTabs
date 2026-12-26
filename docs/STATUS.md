@@ -345,3 +345,8 @@ Owner test: relaunch TandemTabs → click "+" on a group's bar → pick a window
 - fix: the PiP close button did nothing. The panel never becomes key, and NSButton ignores a click that would only activate its window. The button now accepts the first click.
 - fix: Settings → Groups → the auto-minimize delay is disabled while one window per group is on (it is redundant then).
 - Tests: unit 363/363 ×3. New: MissionControlTests (3).
+
+## 2026-12-26: feat: background tabs hidden instead of minimized where possible
+- An app whose windows are all background tabs is hidden (⌘H): no minimize animation, nothing added to the Dock. A window whose app is also in use (a second VS Code window) is still minimized. Selecting a tab unhides its app first, and the other background tabs are put away again. ADR-0012 amendment 2.
+- Verified on the real app: after switching to the Claude tab and back to VS Code, Claude, Chrome and OrbStack were hidden and not minimized, and the second VS Code window was minimized.
+- Tests: unit 365/365 ×3. New: turningTheSettingOffShowsHiddenAppsAgain, anAppIsNeverHiddenWhileItHasAWindowInUse. FakeWindowEngine models `.hideApp` (`hiddenPIDs`; focusing unhides).

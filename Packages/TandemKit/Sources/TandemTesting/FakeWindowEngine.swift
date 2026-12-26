@@ -134,11 +134,15 @@ public actor FakeWindowEngine: WindowManaging {
         return applied
     }
 
+    /// Apps hidden with the `.hideApp` strategy (⌘H).
+    public private(set) var hiddenPIDs: Set<pid_t> = []
+
     public func focus(_ id: WindowIdentifier) async throws(WindowEngineError) {
         calls.append(.focus(id))
         try await preflight(.focus, id)
         try requireWindow(id)
         focusedWindow = id
+        hiddenPIDs.remove(id.pid) // activating an app unhides it
         hiddenNativeTabs.remove(id) // raising a background native tab selects it
         continuation.yield(.focused(id))
     }
@@ -154,6 +158,9 @@ public actor FakeWindowEngine: WindowManaging {
         self.visibility[id] = visibility
         if strategy == .minimize {
             update(id) { $0.isMinimized = visibility == .hidden }
+        }
+        if strategy == .hideApp {
+            if visibility == .hidden { hiddenPIDs.insert(id.pid) } else { hiddenPIDs.remove(id.pid) }
         }
     }
 

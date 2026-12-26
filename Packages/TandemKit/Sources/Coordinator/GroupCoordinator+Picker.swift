@@ -69,7 +69,7 @@ extension GroupCoordinator {
             return nil
         }
         if windows[window]?.isMinimized == true, tabID(boundTo: window) == nil {
-            guard await restoreFromMinimized(window) else { return nil }
+            guard await bringBack(window) else { return nil }
         }
         return await addWindow(window, to: groupID)
     }

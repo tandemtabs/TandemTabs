@@ -656,12 +656,8 @@ actor AppSession {
 
         case (.hideApp, _):
             let wantHidden = visibility == .hidden
-            if wantHidden {
-                let count = try ax(id) { () throws(AXFailure) in try appElement.elements(kAXWindowsAttribute) }.count
-                guard count == 1 else {
-                    throw .unsupported(id, operation: "hideApp requires the app to have exactly one window (has \(count))")
-                }
-            }
+            // The caller decides that hiding the whole app is safe (the coordinator hides an app
+            // only when every one of its windows is a background tab, ADR-0012 amendment 2).
             do { try appElement.setBool(wantHidden, for: kAXHiddenAttribute) } catch {
                 if WindowStateReader.isFatal(error) { throw map(error, window: id) }
             }

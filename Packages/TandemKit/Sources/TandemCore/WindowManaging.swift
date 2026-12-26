@@ -13,7 +13,8 @@ public enum VisibilityStrategyKind: String, Sendable, Codable, CaseIterable {
     case park
     /// Minimized to the Dock.
     case minimize
-    /// The whole app is hidden. Only valid when the app has a single window.
+    /// The whole app is hidden (⌘H). The caller must make sure that hides nothing in use
+    /// (ADR-0012 amendment 2: only when every window of the app is a background tab).
     case hideApp
 }
 

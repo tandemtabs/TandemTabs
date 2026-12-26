@@ -46,7 +46,7 @@ extension GroupCoordinator {
                 post(.info, "\(subject(for: window)) is in full screen, so it can't be shown side by side.")
                 return
             }
-            if windows[window]?.isMinimized == true, !(await restoreFromMinimized(window)) { return }
+            if !(await bringBack(window)) { return }
         }
         guard let index = workspace.groups.firstIndex(where: { $0.id == group.id }) else { return }
         workspace.groups[index].split = SplitLayout(leading: other, trailing: tabID)

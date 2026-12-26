@@ -102,6 +102,7 @@ extension GroupCoordinator {
         }
         focusedWindow = id
         guard let id else { refreshBars(); return }
+        hiddenApps.remove(id.pid) // a focused app is not hidden (⌘-Tab or the Dock unhid it)
         unresponsivePIDs.remove(id.pid)
         guard let tabID = tabID(boundTo: id), let group = workspace.group(containing: tabID) else {
             refreshBars()
@@ -125,8 +126,9 @@ extension GroupCoordinator {
                 await syncFrames(groupID: group.id, target: content)
             }
             if let previous, previous != id, minimizesWhenInactive(previous) {
-                await minimizeForFallback(previous)
+                await putInBackground(previous)
             }
+            await tidyBackgroundTabs()
             persist()
         }
         refreshBars()
@@ -148,6 +150,7 @@ extension GroupCoordinator {
     /// already; this catches any the engine did not report.
     private func handleAppTerminated(_ pid: pid_t) async {
         unresponsivePIDs.remove(pid)
+        hiddenApps.remove(pid)
         var gone: [GroupTab.ID] = []
         var inUse: Set<GroupTab.ID> = []
         var appName: String?
