@@ -1,6 +1,5 @@
 <p align="center"><img src="assets/brand/wordmark.png" alt="TandemTabs" width="440"></p>
 
-# TandemTabs
 
 ![Lines of code and Claude tokens in this repo](.repo-stats/card.svg)
 
