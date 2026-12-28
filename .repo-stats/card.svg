@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 116" width="800" height="116" role="img" aria-label="Lines of code: 22.3K, in 160 files. Lines added: 23.4K, 1.1K removed, 127 commits. Tokens Claude wrote: 1.7M, since 30 Nov 2026. Tokens Claude read: 5.4M, plus 312.7M from cache">
-<title>Lines of code: 22.3K, in 160 files. Lines added: 23.4K, 1.1K removed, 127 commits. Tokens Claude wrote: 1.7M, since 30 Nov 2026. Tokens Claude read: 5.4M, plus 312.7M from cache</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 116" width="800" height="116" role="img" aria-label="Lines of code: 22.3K, in 160 files. Lines added: 23.4K, 1.1K removed, 128 commits. Tokens Claude wrote: 1.8M, since 30 Nov 2026. Tokens Claude read: 5.6M, plus 325.4M from cache">
+<title>Lines of code: 22.3K, in 160 files. Lines added: 23.4K, 1.1K removed, 128 commits. Tokens Claude wrote: 1.8M, since 30 Nov 2026. Tokens Claude read: 5.6M, plus 325.4M from cache</title>
 <style>.b{fill:#fff;stroke:#d0d7de}.d{stroke:#d0d7de}.n{fill:#1f2328;font-size:28px;font-weight:600}.l{fill:#59636e;font-size:13px}text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 @media(prefers-color-scheme:dark){.b{fill:#0d1117;stroke:#3d444d}.d{stroke:#3d444d}.n{fill:#f0f6fc}.l{fill:#9198a1}}</style>
 <rect class="b" x=".5" y=".5" width="799" height="115" rx="8"/>
 <text class="l" x="20" y="34">Lines of code</text><text class="n" x="20" y="68">22.3K</text><text class="l" x="20" y="92">in 160 files</text>
-<path class="d" d="M200 20v76"/><text class="l" x="220" y="34">Lines added</text><text class="n" x="220" y="68">23.4K</text><text class="l" x="220" y="92">1.1K removed, 127 commits</text>
-<path class="d" d="M400 20v76"/><text class="l" x="420" y="34">Tokens Claude wrote</text><text class="n" x="420" y="68">1.7M</text><text class="l" x="420" y="92">since 30 Nov 2026</text>
-<path class="d" d="M600 20v76"/><text class="l" x="620" y="34">Tokens Claude read</text><text class="n" x="620" y="68">5.4M</text><text class="l" x="620" y="92">plus 312.7M from cache</text>
+<path class="d" d="M200 20v76"/><text class="l" x="220" y="34">Lines added</text><text class="n" x="220" y="68">23.4K</text><text class="l" x="220" y="92">1.1K removed, 128 commits</text>
+<path class="d" d="M400 20v76"/><text class="l" x="420" y="34">Tokens Claude wrote</text><text class="n" x="420" y="68">1.8M</text><text class="l" x="420" y="92">since 30 Nov 2026</text>
+<path class="d" d="M600 20v76"/><text class="l" x="620" y="34">Tokens Claude read</text><text class="n" x="620" y="68">5.6M</text><text class="l" x="620" y="92">plus 325.4M from cache</text>
 </svg>
